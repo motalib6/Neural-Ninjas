@@ -1,0 +1,69 @@
+﻿Launching lib\main.dart on Chrome in debug mode...
+Waiting for connection from debug service on Chrome...          
+flutter : lib/screens/chat_sc
+reen.dart:83:34: Error: The 
+getter 'selectedLanguage' 
+isn't defined for the type 
+'ScanProvider'.
+At line:1 char:1
++ flutter run -d chrome > 
+build_log.txt 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~
+    + CategoryInfo           
+   : NotSpecified: (lib/scr  
+  eens/cha...'ScanProvider   
+ '.:String) [], RemoteExc    
+eption
+    + FullyQualifiedErrorId  
+   : NativeCommandError
+ 
+ - 'ScanProvider' is from 'pa
+ckage:agriscan_flutter/provid
+ers/scan_provider.dart' ('lib
+/providers/scan_provider.dart
+').
+Try correcting the name to 
+the name of an existing 
+getter, or defining a getter 
+or field named 
+'selectedLanguage'.
+    _selectedLanguage = 
+provider.selectedLanguage;
+                             
+    ^^^^^^^^^^^^^^^^
+lib/services/notification_ser
+vice.dart:130:25: Error: 
+Member not found: 
+'openMeteoUrl'.
+        '${AppConstants.openM
+eteoUrl}'
+                        
+^^^^^^^^^^^^
+lib/services/notification_ser
+vice.dart:227:25: Error: 
+Member not found: 
+'newsApiUrl'.
+        
+'${AppConstants.newsApiUrl}'
+                        
+^^^^^^^^^^
+lib/services/notification_ser
+vice.dart:283:25: Error: 
+Member not found: 
+'mandiApiUrl'.
+        
+'${AppConstants.mandiApiUrl}'
+                        
+^^^^^^^^^^^
+lib/services/notification_ser
+vice.dart:368:25: Error: 
+Member not found: 
+'mySchemeUrl'.
+        
+'${AppConstants.mySchemeUrl}'
+                        
+^^^^^^^^^^^
+Waiting for connection from debug service on Chrome...             43.0s
+Failed to compile 
+application.

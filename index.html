@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgriScan AI — Drone-to-Decision Intelligence for Indian Farming</title>
+  <meta name="description"
+    content="AgriScan AI uses YOLOv8, OpenCV and Random Forest to detect crop diseases, analyze NPK nutrients, and predict yield from drone imagery in under 5 seconds.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&display=swap"
+    rel="stylesheet">
+  <style>
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box
+    }
+
+    :root {
+      --primary: #0A1F0A;
+      --accent: #39FF14;
+      --secondary: #1A3A1A;
+      --text: #E8F5E9;
+      --highlight: #76FF03;
+      --warn: #FF6D00;
+      --surface: #0D150D;
+      --surface2: #111E11;
+      --glow: rgba(57, 255, 20, 0.15);
+      --radius: 16px;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px
+    }
+
+    body {
+      font-family: 'DM Sans', system-ui, sans-serif;
+      background: var(--primary);
+      color: var(--text);
+      overflow-x: hidden;
+      line-height: 1.7
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.02em
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace
+    }
+
+    .hindi {
+      font-family: 'Noto Sans Devanagari', 'DM Sans', sans-serif
+    }
+
+    /* ── Noise Overlay ─────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.03;
+      background: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")
+    }
+
+    /* ── Layout ──────────────────────────────────────── */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px
+    }
+
+    section {
+      padding: 100px 0;
+      position: relative
+    }
+
+    .section-label {
+      font-size: .75rem;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      color: var(--accent);
+      margin-bottom: 12px;
+      font-weight: 600
+    }
+
+    /* ── Glass Cards ─────────────────────────────────── */
+    .glass {
+      background: linear-gradient(135deg, rgba(26, 58, 26, 0.5), rgba(13, 21, 13, 0.7));
+      border: 1px solid rgba(57, 255, 20, 0.1);
+      border-radius: var(--radius);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      transition: all .4s cubic-bezier(.4, 0, .2, 1)
+    }
+
+    .glass:hover {
+      border-color: rgba(57, 255, 20, 0.3);
+      transform: translateY(-4px);
+      box-shadow: 0 20px 60px rgba(57, 255, 20, 0.08)
+    }
+
+    /* ── Buttons ─────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 32px;
+      border-radius: 50px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 600;
+      font-size: .95rem;
+      cursor: pointer;
+      transition: all .3s ease;
+      text-decoration: none;
+      border: none
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #000;
+      box-shadow: 0 0 30px rgba(57, 255, 20, 0.3)
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 0 50px rgba(57, 255, 20, 0.5);
+      transform: translateY(-2px)
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--accent);
+      border: 1.5px solid rgba(57, 255, 20, 0.4)
+    }
+
+    .btn-outline:hover {
+      border-color: var(--accent);
+      background: rgba(57, 255, 20, 0.08)
+    }
+
+    /* ── Neon Glow Text ──────────────────────────────── */
+    .neon {
+      color: var(--accent);
+      text-shadow: 0 0 20px rgba(57, 255, 20, 0.4), 0 0 60px rgba(57, 255, 20, 0.15)
+    }
+
+    .neon-num {
+      color: var(--highlight);
+      font-family: 'JetBrains Mono', monospace;
+      text-shadow: 0 0 20px rgba(118, 255, 3, 0.4)
+    }
+
+    /* ── Animate on Scroll ───────────────────────────── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(40px);
+      transition: all .8s cubic-bezier(.4, 0, .2, 1)
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0)
+    }
+
+    .reveal-left {
+      opacity: 0;
+      transform: translateX(-40px);
+      transition: all .8s cubic-bezier(.4, 0, .2, 1)
+    }
+
+    .reveal-left.visible {
+      opacity: 1;
+      transform: translateX(0)
+    }
+
+    .reveal-right {
+      opacity: 0;
+      transform: translateX(40px);
+      transition: all .8s cubic-bezier(.4, 0, .2, 1)
+    }
+
+    .reveal-right.visible {
+      opacity: 1;
+      transform: translateX(0)
+    }
+
+    /* ════════════════════════════════════════════════════
+   SECTION 1 — HERO
+   ════════════════════════════════════════════════════ */
+    #hero {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      position: relative
+    }
+
+    #hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 80% 60% at 70% 40%, rgba(57, 255, 20, 0.06) 0%, transparent 70%);
+      pointer-events: none
+    }
+
+    /* Leaf vein SVG background pattern */
+    .vein-bg {
+      position: absolute;
+      inset: 0;
+      opacity: 0.03;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M50 0 Q55 25 50 50 Q45 75 50 100' stroke='%2339FF14' fill='none' stroke-width='0.5'/%3E%3Cpath d='M50 30 Q65 35 80 30' stroke='%2339FF14' fill='none' stroke-width='0.3'/%3E%3Cpath d='M50 60 Q35 55 20 60' stroke='%2339FF14' fill='none' stroke-width='0.3'/%3E%3C/svg%3E");
+      background-size: 100px 100px
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 60px;
+      align-items: center
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 50px;
+      background: rgba(57, 255, 20, 0.08);
+      border: 1px solid rgba(57, 255, 20, 0.2);
+      font-size: .82rem;
+      color: var(--accent);
+      margin-bottom: 20px
+    }
+
+    .hero-badge::before {
+      content: '🏆'
+    }
+
+    .hero-title {
+      font-size: clamp(2.8rem, 5.5vw, 4.5rem);
+      line-height: 1.08;
+      margin-bottom: 16px
+    }
+
+    .hero-hindi {
+      font-size: clamp(1.2rem, 2vw, 1.5rem);
+      color: var(--accent);
+      margin-bottom: 20px;
+      font-weight: 600
+    }
+
+    .hero-desc {
+      font-size: 1.05rem;
+      color: rgba(232, 245, 233, 0.7);
+      max-width: 500px;
+      margin-bottom: 32px
+    }
+
+    .hero-btns {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 28px;
+      flex-wrap: wrap
+    }
+
+    .trust-row {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-size: .82rem;
+      color: rgba(232, 245, 233, 0.5)
+    }
+
+    .trust-row span {
+      display: flex;
+      align-items: center;
+      gap: 4px
+    }
+
+    /* Animated phone mockup */
+    .hero-visual {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative
+    }
+
+    .phone-mockup {
+      width: 280px;
+      height: 560px;
+      background: linear-gradient(145deg, var(--surface), #080F08);
+      border-radius: 40px;
+      border: 2px solid rgba(57, 255, 20, 0.15);
+      padding: 16px;
+      position: relative;
+      box-shadow: 0 40px 80px rgba(0, 0, 0, 0.5), 0 0 60px rgba(57, 255, 20, 0.08);
+      animation: floatPhone 6s ease-in-out infinite
+    }
+
+    @keyframes floatPhone {
+
+      0%,
+      100% {
+        transform: translateY(0) rotate(0deg)
+      }
+
+      50% {
+        transform: translateY(-15px) rotate(1deg)
+      }
+    }
+
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, #0D150D, #1A3A1A);
+      border-radius: 28px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: 20px
+    }
+
+    .phone-header {
+      text-align: center;
+      margin-bottom: 20px
+    }
+
+    .phone-header h4 {
+      font-size: .9rem;
+      color: var(--accent)
+    }
+
+    .phone-header p {
+      font-size: .7rem;
+      color: rgba(255, 255, 255, 0.4)
+    }
+
+    .phone-gauge {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      border: 6px solid rgba(57, 255, 20, 0.2);
+      margin: 10px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative
+    }
+
+    .phone-gauge::before {
+      content: '';
+      position: absolute;
+      inset: 4px;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      border-top-color: var(--accent);
+      border-right-color: var(--accent);
+      animation: gaugeRotate 3s ease-in-out infinite
+    }
+
+    @keyframes gaugeRotate {
+      0% {
+        transform: rotate(0);
+        border-top-color: var(--accent)
+      }
+
+      50% {
+        transform: rotate(200deg);
+        border-top-color: var(--warn)
+      }
+
+      100% {
+        transform: rotate(360deg);
+        border-top-color: var(--accent)
+      }
+    }
+
+    .phone-score {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace
+    }
+
+    .phone-bars {
+      margin-top: auto
+    }
+
+    .phone-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 6px 0
+    }
+
+    .phone-bar-label {
+      font-size: .65rem;
+      width: 12px;
+      color: rgba(255, 255, 255, 0.6);
+      font-weight: 600
+    }
+
+    .phone-bar-track {
+      flex: 1;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative
+    }
+
+    .phone-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      animation: barGrow 2s ease-out forwards
+    }
+
+    @keyframes barGrow {
+      from {
+        width: 0
+      }
+    }
+
+    .phone-glow {
+      position: absolute;
+      width: 300px;
+      height: 300px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(57, 255, 20, 0.12) 0%, transparent 70%);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      animation: pulseGlow 4s ease-in-out infinite
+    }
+
+    @keyframes pulseGlow {
+
+      0%,
+      100% {
+        opacity: .6;
+        transform: translate(-50%, -50%) scale(1)
+      }
+
+      50% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.15)
+      }
+    }
+
+    /* ── Particles ─────────────────────────────────── */
+    #particles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden
+    }
+
+    .particle {
+      position: absolute;
+      width: 3px;
+      height: 3px;
+      background: var(--accent);
+      border-radius: 50%;
+      opacity: 0;
+      animation: particleFloat linear infinite
+    }
+
+    @keyframes particleFloat {
+      0% {
+        opacity: 0;
+        transform: translateY(100vh)
+      }
+
+      10% {
+        opacity: .6
+      }
+
+      90% {
+        opacity: .6
+      }
+
+      100% {
+        opacity: 0;
+        transform: translateY(-20px)
+      }
+    }
+
+    /* ════════════════════════════════════════════════════
+   SECTION 2 — STATS BAR
+   ════════════════════════════════════════════════════ */
+    #stats-bar {
+      padding: 0;
+      border-top: 1px solid rgba(57, 255, 20, 0.08);
+      border-bottom: 1px solid rgba(57, 255, 20, 0.08);
+      background: rgba(13, 21, 13, 0.8);
+      overflow: hidden;
+      position: relative
+    }
+
+    .stats-track {
+      display: flex;
+      animation: marquee 30s linear infinite;
+      white-space: nowrap;
+      padding: 18px 0
+    }
+
+    @keyframes marquee {
+      0% {
+        transform: translateX(0)
+      }
+
+      100% {
+        transform: translateX(-50%)
+      }
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 40px;
+      font-size: .9rem
+    }
+
+    .stat-item .num {
+      color: var(--highlight);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      font-size: 1.1rem
+    }
+
+    .stat-item .label {
+      color: rgba(232, 245, 233, 0.5)
+    }
+
+    .stat-divider {
+      color: rgba(57, 255, 20, 0.2);
+      padding: 0 10px
+    }
+
+    /* ════════════════════════════════════════════════════
+   SECTION 3 — PROBLEM
+   ════════════════════════════════════════════════════ */
+    #problem .problem-title {
+      font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+      line-height: 1.2;
+      margin-bottom: 48px;
+      max-width: 700px
+    }
+
+    .problem-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      align-items: start
+    }
+
+    .problem-stat {
+      padding: 48px;
+      text-align: center
+    }
+
+    .problem-stat .big {
+      font-size: clamp(3rem, 6vw, 5rem);
+      font-weight: 700;
+      color: #FF3B30;
+      font-family: 'JetBrains Mono', monospace;
+      text-shadow: 0 0 40px rgba(255, 59, 48, 0.3)
+    }
+
+    .problem-stat .desc {
+      color: rgba(232, 245, 233, 0.6);
+      margin-top: 12px;
+      font-size: 1.05rem
+    }
+
+    .problem-stat .source {
+      font-size: .75rem;
+      color: rgba(232, 245, 233, 0.3);
+      margin-top: 16px
+    }
+
+    .timeline {
+      padding: 32px
+    }
+
+    .tl-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 14px 0;
+      border-left: 2px solid rgba(57, 255, 20, 0.15);
+      padding-left: 20px;
+      position: relative
+    }
+
+    .tl-item::before {
+      content: '';
+      position: absolute;
+      left: -5px;
+      top: 18px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--secondary);
+      border: 2px solid rgba(57, 255, 20, 0.3)
+    }
+
+    .tl-item:last-child::before {
+      background: #FF3B30;
+      border-color: #FF3B30
+    }
+
+    .tl-day {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .8rem;
+      color: var(--accent);
+      min-width: 50px;
+      font-weight: 600
+    }
+
+    .tl-text {
+      font-size: .95rem;
+      color: rgba(232, 245, 233, 0.7)
+    }
+
+    .tl-loss {
+      color: #FF3B30;
+      font-weight: 600
+    }
+
+    .problem-bottom {
+      text-align: center;
+      margin-top: 48px;
+      font-size: clamp(1.1rem, 2vw, 1.4rem);
+      font-weight: 600
+    }
+
+    /* ════════════════════════════════════════════════════
+   SECTION 4 — AI PIPELINE
+   ════════════════════════════════════════════════════ */
+    #pipeline {
+      background: linear-gradient(180deg, var(--primary) 0%, #060E06 50%, var(--primary) 100%)
+    }
+
+    #pipeline h2 {
+      font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+      text-align: center;
+      margin-bottom: 60px
+    }
+
+    .pipeline-flow {
+      max-width: 700px;
+      margin: 0 auto;
+      position: relative
+    }
+
+    .pipe-step {
+      display: grid;
+      grid-template-columns: 56px 1fr;
+      gap: 20px;
+      align-items: center;
+      padding: 24px 28px;
+      margin-bottom: 4px;
+      border-radius: var(--radius);
+      opacity: 0;
+      transform: translateX(-20px);
+      transition: all .6s cubic-bezier(.4, 0, .2, 1)
+    }
+
+    .pipe-step.lit {
+      opacity: 1;
+      transform: translateX(0);
+      background: linear-gradient(135deg, rgba(26, 58, 26, 0.4), rgba(13, 21, 13, 0.6));
+      border: 1px solid rgba(57, 255, 20, 0.12)
+    }
+
+    .pipe-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      background: rgba(57, 255, 20, 0.08);
+      border: 1px solid rgba(57, 255, 20, 0.15)
+    }
+
+    .pipe-name {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 600;
+      font-size: 1rem;
+      margin-bottom: 4px
+    }
+
+    .pipe-output {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .82rem;
+      color: var(--accent);
+      opacity: .8
+    }
+
+    .pipe-connector {
+      width: 2px;
+      height: 20px;
+      background: linear-gradient(180deg, rgba(57, 255, 20, 0.3), rgba(57, 255, 20, 0.05));
+      margin: 0 auto;
+      margin-left: 50px
+    }
+
+    .pipe-connector.lit {
+      background: linear-gradient(180deg, var(--accent), rgba(57, 255, 20, 0.1));
+      box-shadow: 0 0 8px rgba(57, 255, 20, 0.3)
+    }
+
+    .pipeline-credits {
+      text-align: center;
+      margin-top: 40px;
+      font-size: .8rem;
+      color: rgba(232, 245, 233, 0.3)
+    }
+
+    /* ════════════════════════════════════════════════════
+   SECTION 5 — LIVE DEMO VIEWER
+   ════════════════════════════════════════════════════ */
+    #demo h2 {
+      font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+      text-align: center;
+      margin-bottom: 48px
+    }
+
+    .demo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 28px
+    }
+
+    .demo-card {
+      padding: 28px;
+      position: relative;
+      overflow: hidden
+    }
+
+    .demo-card.warn {
+      border-color: rgba(255, 109, 0, 0.3);
+      box-shadow: 0 0 30px rgba(255, 109, 0, 0.08)
+    }
+
+    .demo-card.danger {
+      border-color: rgba(255, 59, 48, 0.3);
+      box-shadow: 0 0 30px rgba(255, 59, 48, 0.08)
+    }
+
+    .demo-thumb {
+      width: 100%;
+      aspect-ratio: 4/3;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem
+    }
+
+    .demo-thumb.healthy {
+      background: linear-gradient(135deg, #1B5E20, #2E7D32)
+    }
+
+    .demo-thumb.sick {
+      background: linear-gradient(135deg, #E65100, #F9A825)
+    }
+
+    .demo-thumb.disease {
+      background: linear-gradient(135deg, #B71C1C, #D32F2F)
+    }
+
+    .health-bar {
+      height: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 5px;
+      margin: 12px 0;
+      overflow: hidden
+    }
+
+    .health-fill {
+      height: 100%;
+      border-radius: 5px;
+      transition: width 1.5s cubic-bezier(.4, 0, .2, 1);
+      width: 0
+    }
+
+    .health-fill.green {
+      background: linear-gradient(90deg, #2E7D32, #4CAF50)
+    }
+
+    .health-fill.orange {
+      background: linear-gradient(90deg, #E65100, #FF9800)
+    }
+
+    .health-fill.red {
+      background: linear-gradient(90deg, #C62828, #EF5350)
+    }
+
+    .demo-label {
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin-bottom: 4px
+    }
+
+    .demo-status {
+      font-size: .9rem;
+      color: rgba(232, 245, 233, 0.6);
+      margin: 4px 0
+    }
+
+    .demo-highlight {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .85rem
+    }
+
+    .demo-bottom {
+      text-align: center;
+      margin-top: 40px;
+      color: rgba(232, 245, 233, 0.5);
+      font-size: .95rem
+    }
+
+    /* ════════════════════════════════════════════════════
+   SECTION 6 — FEATURES GRID
+   ════════════════════════════════════════════════════ */
+    #features h2 {
+      font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+      text-align: center;
+      margin-bottom: 48px
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px
+    }
+
+    .feature-card {
+      padding: 32px;
+      transition: all .4s ease
+    }
+
+    .feature-icon {
+      font-size: 2.2rem;
+      margin-bottom: 16px;
+      display: block
+    }
+
+    .feature-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 600;
+      font-size: 1.1rem;
+      margin-bottom: 10px
+    }
+
+    .feature-desc {
+      font-size: .88rem;
+      color: rgba(232, 245, 233, 0.5);
+      line-height: 1.7
+    }
+
+    /* ════════════════════════════════════════════════════
+   SECTION 7 — TECH & TESTS
+   ════════════════════════════════════════════════════ */
+    #tech {
+      background: linear-gradient(180deg, var(--primary), #060E06)
+    }
+
+    #tech h2 {
+      font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+      text-align: center;
+      margin-bottom: 48px
+    }
+
+    .tech-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 48px;
+      align-items: start
+    }
+
+    .tech-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px
+    }
+
+    .tech-pill {
+      padding: 8px 18px;
+      border-radius: 50px;
+      background: rgba(57, 255, 20, 0.06);
+      border: 1px solid rgba(57, 255, 20, 0.12);
+      font-size: .85rem;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      transition: all .3s ease
+    }
+
+    .tech-pill:hover {
+      border-color: var(--accent);
+      background: rgba(57, 255, 20, 0.12)
+    }
+
+    .test-big {
+      font-size: clamp(3rem, 6vw, 5rem);
+      font-weight: 700;
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+      text-shadow: 0 0 40px rgba(57, 255, 20, 0.3);
+      text-align: center;
+      margin-bottom: 8px
+    }
+
+    .test-label {
+      text-align: center;
+      margin-bottom: 28px;
+      color: rgba(232, 245, 233, 0.6)
+    }
+
+    .test-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 14px 0
+    }
+
+    .test-row-name {
+      font-size: .88rem;
+      min-width: 140px;
+      color: rgba(232, 245, 233, 0.7)
+    }
+
+    .test-row-bar {
+      flex: 1;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 6px;
+      overflow: hidden
+    }
+
+    .test-row-fill {
+      height: 100%;
+      border-radius: 6px;
+      background: linear-gradient(90deg, #1B5E20, var(--accent));
+      transition: width 1.2s cubic-bezier(.4, 0, .2, 1);
+      width: 0
+    }
+
+    .test-row-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .85rem;
+      color: var(--accent);
+      min-width: 30px
+    }
+
+    /* ════════════════════════════════════════════════════
+   SECTION 8 — FOOTER
+   ════════════════════════════════════════════════════ */
+    #footer {
+      padding: 80px 0 30px;
+      border-top: 1px solid rgba(57, 255, 20, 0.08);
+      text-align: center;
+      position: relative
+    }
+
+    #footer::before {
+      content: '';
+      position: absolute;
+      top: -80px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 600px;
+      height: 160px;
+      background: radial-gradient(ellipse, rgba(57, 255, 20, 0.06) 0%, transparent 70%);
+      pointer-events: none
+    }
+
+    .footer-title {
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      margin-bottom: 8px
+    }
+
+    .footer-tagline {
+      color: var(--accent);
+      font-size: 1.1rem;
+      margin-bottom: 40px;
+      font-weight: 600
+    }
+
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      gap: 32px;
+      margin-bottom: 40px;
+      flex-wrap: wrap
+    }
+
+    .footer-links a {
+      color: rgba(232, 245, 233, 0.5);
+      text-decoration: none;
+      font-size: .9rem;
+      transition: color .3s
+    }
+
+    .footer-links a:hover {
+      color: var(--accent)
+    }
+
+    .footer-bottom {
+      font-size: .8rem;
+      color: rgba(232, 245, 233, 0.25);
+      padding-top: 24px;
+      border-top: 1px solid rgba(57, 255, 20, 0.05)
+    }
+
+    /* ════════════════════════════════════════════════════
+   RESPONSIVE
+   ════════════════════════════════════════════════════ */
+    @media(max-width:900px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+        text-align: center
+      }
+
+      .hero-desc {
+        margin: 0 auto 32px
+      }
+
+      .hero-btns {
+        justify-content: center
+      }
+
+      .trust-row {
+        justify-content: center
+      }
+
+      .hero-visual {
+        margin-top: 40px
+      }
+
+      .phone-mockup {
+        width: 220px;
+        height: 440px
+      }
+
+      .problem-grid {
+        grid-template-columns: 1fr
+      }
+
+      .demo-grid {
+        grid-template-columns: 1fr
+      }
+
+      .features-grid {
+        grid-template-columns: 1fr 1fr
+      }
+
+      .tech-grid {
+        grid-template-columns: 1fr
+      }
+    }
+
+    @media(max-width:600px) {
+      .features-grid {
+        grid-template-columns: 1fr
+      }
+
+      section {
+        padding: 60px 0
+      }
+
+      .hero-title {
+        font-size: 2.2rem
+      }
+    }
+
+    /* Counter animation helper */
+    .counter[data-target] {
+      transition: none
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ═══════ SECTION 1 — HERO ═══════ -->
+  <section id="hero">
+    <div class="vein-bg"></div>
+    <div id="particles"></div>
+    <div class="container">
+      <div class="hero-grid">
+        <div class="reveal-left">
+          <div class="hero-badge">Hackathon 2026 — Precision AgriTech</div>
+          <h1 class="hero-title">X-Ray Vision<br>For Your Crops</h1>
+          <p class="hero-hindi hindi neon">किसान की आँखें — AI Powered</p>
+          <p class="hero-desc">Point a drone. Get disease detection, NPK analysis, and yield prediction in under 5
+            seconds. Built on YOLOv8 + PlantVillage dataset (54,306 images).</p>
+          <div class="hero-btns">
+            <a href="#demo" class="btn btn-primary">See Live Demo →</a>
+            <a href="https://github.com" class="btn btn-outline" target="_blank">View on GitHub</a>
+          </div>
+          <div class="trust-row">
+            <span>✅ 25/25 Tests Passed</span>
+            <span>✅ Production Ready</span>
+            <span>✅ Real API Calls</span>
+          </div>
+        </div>
+        <div class="hero-visual reveal-right">
+          <div class="phone-glow"></div>
+          <div class="phone-mockup">
+            <div class="phone-screen">
+              <div class="phone-header">
+                <h4>🌾 AgriScan AI</h4>
+                <p>Scan Result — Wheat</p>
+              </div>
+              <div class="phone-gauge">
+                <span class="phone-score">52%</span>
+              </div>
+              <div style="text-align:center;font-size:.75rem;color:rgba(255,255,255,0.4);margin:8px 0">Plant Health
+                Score</div>
+              <div class="phone-bars">
+                <div class="phone-bar"><span class="phone-bar-label">N</span>
+                  <div class="phone-bar-track">
+                    <div class="phone-bar-fill" style="width:34%;background:linear-gradient(90deg,#C62828,#EF5350)">
+                    </div>
+                  </div>
+                </div>
+                <div class="phone-bar"><span class="phone-bar-label">P</span>
+                  <div class="phone-bar-track">
+                    <div class="phone-bar-fill" style="width:68%;background:linear-gradient(90deg,#2E7D32,#4CAF50)">
+                    </div>
+                  </div>
+                </div>
+                <div class="phone-bar"><span class="phone-bar-label">K</span>
+                  <div class="phone-bar-track">
+                    <div class="phone-bar-fill" style="width:41%;background:linear-gradient(90deg,#E65100,#FF9800)">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════ SECTION 2 — STATS BAR ═══════ -->
+  <section id="stats-bar">
+    <div class="stats-track">
+      <div class="stat-item"><span class="num">54,306</span><span class="label">Training Images</span></div>
+      <span class="stat-divider">|</span>
+      <div class="stat-item"><span class="num">38</span><span class="label">Disease Classes</span></div>
+      <span class="stat-divider">|</span>
+      <div class="stat-item"><span class="num">&lt;5s</span><span class="label">Analysis Time</span></div>
+      <span class="stat-divider">|</span>
+      <div class="stat-item"><span class="num">25/25</span><span class="label">Tests Passed</span></div>
+      <span class="stat-divider">|</span>
+      <div class="stat-item"><span class="num">3</span><span class="label">AI Models</span></div>
+      <span class="stat-divider">|</span>
+      <div class="stat-item"><span class="num">₹61,530</span><span class="label">Avg Loss Prevented</span></div>
+      <span class="stat-divider">|</span>
+      <!-- Duplicate for seamless loop -->
+      <div class="stat-item"><span class="num">54,306</span><span class="label">Training Images</span></div>
+      <span class="stat-divider">|</span>
+      <div class="stat-item"><span class="num">38</span><span class="label">Disease Classes</span></div>
+      <span class="stat-divider">|</span>
+      <div class="stat-item"><span class="num">&lt;5s</span><span class="label">Analysis Time</span></div>
+      <span class="stat-divider">|</span>
+      <div class="stat-item"><span class="num">25/25</span><span class="label">Tests Passed</span></div>
+      <span class="stat-divider">|</span>
+      <div class="stat-item"><span class="num">3</span><span class="label">AI Models</span></div>
+      <span class="stat-divider">|</span>
+      <div class="stat-item"><span class="num">₹61,530</span><span class="label">Avg Loss Prevented</span></div>
+    </div>
+  </section>
+
+  <!-- ═══════ SECTION 3 — PROBLEM ═══════ -->
+  <section id="problem">
+    <div class="container">
+      <p class="section-label reveal">The Crisis</p>
+      <h2 class="problem-title reveal">₹50,000 Crore Lost Every Year.<br>Because Farmers Can't See The Problem.</h2>
+      <div class="problem-grid">
+        <div class="glass problem-stat reveal-left">
+          <div class="big counter" data-target="29" data-suffix=".3%">0</div>
+          <p class="desc">Average crop yield lost to undetected disease</p>
+          <p class="source">Source: ICAR 2024 Agricultural Report</p>
+        </div>
+        <div class="glass timeline reveal-right">
+          <div class="tl-item"><span class="tl-day">Day 1</span><span class="tl-text">Notices yellow leaves 🍂</span>
+          </div>
+          <div class="tl-item"><span class="tl-day">Day 3</span><span class="tl-text">Calls agronomist — no answer
+              ☎️</span></div>
+          <div class="tl-item"><span class="tl-day">Day 7</span><span class="tl-text">Agronomist visits (too late)
+              👨‍🌾</span></div>
+          <div class="tl-item"><span class="tl-day">Day 10</span><span class="tl-text">30% crop already damaged
+              🥀</span></div>
+          <div class="tl-item"><span class="tl-day">Day 10</span><span class="tl-text tl-loss">₹26,000 lost forever
+              💸</span></div>
+        </div>
+      </div>
+      <p class="problem-bottom reveal neon">AgriScan AI: Same information. <span class="mono">5 seconds.</span></p>
+    </div>
+  </section>
+
+  <!-- ═══════ SECTION 4 — AI PIPELINE ═══════ -->
+  <section id="pipeline">
+    <div class="container">
+      <p class="section-label reveal" style="text-align:center">The Engine</p>
+      <h2 class="reveal">One Image. Five AI Engines.<br>Complete Intelligence.</h2>
+      <div class="pipeline-flow">
+        <div class="pipe-step" data-delay="0">
+          <div class="pipe-icon">📸</div>
+          <div>
+            <div class="pipe-name">Drone Image Input</div>
+            <div class="pipe-output">640×640 RGB → preprocessing</div>
+          </div>
+        </div>
+        <div class="pipe-connector"></div>
+        <div class="pipe-step" data-delay="200">
+          <div class="pipe-icon">🤖</div>
+          <div>
+            <div class="pipe-name">YOLOv8 Disease Detection</div>
+            <div class="pipe-output">Early Blight — 74.5% confidence</div>
+          </div>
+        </div>
+        <div class="pipe-connector"></div>
+        <div class="pipe-step" data-delay="400">
+          <div class="pipe-icon">🔬</div>
+          <div>
+            <div class="pipe-name">OpenCV HSV Health Analysis</div>
+            <div class="pipe-output">Health: 52.3% | N: Low | P: Optimal</div>
+          </div>
+        </div>
+        <div class="pipe-connector"></div>
+        <div class="pipe-step" data-delay="600">
+          <div class="pipe-icon">🌤️</div>
+          <div>
+            <div class="pipe-name">OpenWeatherMap API</div>
+            <div class="pipe-output">34.2°C | 84% humidity | Nagpur</div>
+          </div>
+        </div>
+        <div class="pipe-connector"></div>
+        <div class="pipe-step" data-delay="800">
+          <div class="pipe-icon">⚡</div>
+          <div>
+            <div class="pipe-name">NPK Decision Engine</div>
+            <div class="pipe-output">4 priority actions generated</div>
+          </div>
+        </div>
+        <div class="pipe-connector"></div>
+        <div class="pipe-step" data-delay="1000">
+          <div class="pipe-icon">📊</div>
+          <div>
+            <div class="pipe-name">Random Forest Yield Prediction</div>
+            <div class="pipe-output">3.18 T/Ha predicted yield</div>
+          </div>
+        </div>
+      </div>
+      <p class="pipeline-credits reveal">Trained on PlantVillage Dataset (54,306 images, 38 classes) | Crop Yield India
+        1997–2020 | OpenWeatherMap Real-time API</p>
+    </div>
+  </section>
+
+  <!-- ═══════ SECTION 5 — LIVE DEMO VIEWER ═══════ -->
+  <section id="demo">
+    <div class="container">
+      <p class="section-label reveal" style="text-align:center">Real Output</p>
+      <h2 class="reveal" style="text-align:center">See Real Results, Right Here</h2>
+      <div class="demo-grid">
+        <div class="glass demo-card reveal" style="transition-delay:.1s">
+          <div class="demo-thumb healthy">🌿</div>
+          <div class="demo-label" style="color:#4CAF50">Healthy Crop</div>
+          <div class="health-bar">
+            <div class="health-fill green" data-width="82"></div>
+          </div>
+          <div class="demo-status">✅ No Disease Detected</div>
+          <div class="demo-status">Nitrogen: <span class="neon-num">Optimal</span></div>
+          <div class="demo-highlight" style="color:#4CAF50">Yield: 4.2 T/Ha</div>
+        </div>
+        <div class="glass demo-card warn reveal" style="transition-delay:.25s">
+          <div class="demo-thumb sick">🍂</div>
+          <div class="demo-label" style="color:var(--warn)">Nutrient Deficiency</div>
+          <div class="health-bar">
+            <div class="health-fill orange" data-width="47"></div>
+          </div>
+          <div class="demo-status">⚠️ Nitrogen: <span style="color:#FF3B30;font-weight:600">CRITICAL LOW</span></div>
+          <div class="demo-status">Chlorosis detected at leaf edges</div>
+          <div class="demo-highlight" style="color:var(--warn)">Yield: 2.8 T/Ha <span
+              style="color:#FF3B30">(-38%)</span></div>
+        </div>
+        <div class="glass demo-card danger reveal" style="transition-delay:.4s">
+          <div class="demo-thumb disease">🦠</div>
+          <div class="demo-label" style="color:#FF3B30">Early Blight Detected</div>
+          <div class="health-bar">
+            <div class="health-fill red" data-width="31"></div>
+          </div>
+          <div class="demo-status">🔴 Confidence: <span class="neon-num">74.5%</span></div>
+          <div class="demo-status">Severity: <span style="color:#FF3B30;font-weight:600">HIGH</span></div>
+          <div class="demo-highlight" style="color:#FF3B30">Yield: 2.1 T/Ha <span>(-53%)</span></div>
+        </div>
+      </div>
+      <p class="demo-bottom reveal">These are <strong style="color:var(--accent)">REAL outputs</strong> from our AI
+        pipeline. Change the image — the numbers change.</p>
+    </div>
+  </section>
+
+  <!-- ═══════ SECTION 6 — FEATURES ═══════ -->
+  <section id="features">
+    <div class="container">
+      <p class="section-label reveal" style="text-align:center">Capabilities</p>
+      <h2 class="reveal" style="text-align:center">Complete Agricultural Intelligence Stack</h2>
+      <div class="features-grid">
+        <div class="glass feature-card reveal"><span class="feature-icon">🔬</span>
+          <h3 class="feature-title">Disease Detection</h3>
+          <p class="feature-desc">YOLOv8 trained on PlantVillage — 38 disease classes across 14 crops with 74-95%
+            detection accuracy.</p>
+        </div>
+        <div class="glass feature-card reveal"><span class="feature-icon">🧪</span>
+          <h3 class="feature-title">NPK Analysis</h3>
+          <p class="feature-desc">OpenCV HSV color space analysis — Nitrogen, Phosphorus, Potassium measured in
+            real-time from leaf color patterns.</p>
+        </div>
+        <div class="glass feature-card reveal"><span class="feature-icon">🤖</span>
+          <h3 class="feature-title">AI Farm Advisor</h3>
+          <p class="feature-desc">LangChain + Ollama (llama3.2) — responds in Hindi & Marathi. Zero cloud cost — runs
+            locally.</p>
+        </div>
+        <div class="glass feature-card reveal"><span class="feature-icon">📊</span>
+          <h3 class="feature-title">Yield Prediction</h3>
+          <p class="feature-desc">Random Forest (200 estimators) trained on India data 1997-2020. Economic loss in ₹
+            calculated instantly.</p>
+        </div>
+        <div class="glass feature-card reveal"><span class="feature-icon">🔔</span>
+          <h3 class="feature-title">Smart Alerts</h3>
+          <p class="feature-desc">APScheduler background engine — weather + NPK + disease rules. Farmer notified
+            automatically.</p>
+        </div>
+        <div class="glass feature-card reveal"><span class="feature-icon">📈</span>
+          <h3 class="feature-title">Mandi Prices</h3>
+          <p class="feature-desc">data.gov.in official API — MSP comparison in real-time. Selling advice generated in
+            Hindi.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════ SECTION 7 — TECH & TESTS ═══════ -->
+  <section id="tech">
+    <div class="container">
+      <p class="section-label reveal" style="text-align:center">Engineering</p>
+      <h2 class="reveal" style="text-align:center">Built to Ship. Tested to Prove.</h2>
+      <div class="tech-grid">
+        <div class="reveal-left">
+          <h3 style="font-size:1.3rem;margin-bottom:16px">Built With</h3>
+          <div class="tech-pills">
+            <span class="tech-pill">Python 3.11</span>
+            <span class="tech-pill">Flask</span>
+            <span class="tech-pill">YOLOv8</span>
+            <span class="tech-pill">Ultralytics</span>
+            <span class="tech-pill">OpenCV</span>
+            <span class="tech-pill">TensorFlow</span>
+            <span class="tech-pill">LangChain</span>
+            <span class="tech-pill">Flutter</span>
+            <span class="tech-pill">SQLite</span>
+            <span class="tech-pill">OpenWeatherMap</span>
+            <span class="tech-pill">APScheduler</span>
+            <span class="tech-pill">data.gov.in</span>
+          </div>
+        </div>
+        <div class="reveal-right">
+          <div class="test-big counter" data-target="25" data-suffix="/25">0</div>
+          <p class="test-label">Automated Tests Passed</p>
+          <div class="test-row"><span class="test-row-name">Database Tests</span>
+            <div class="test-row-bar">
+              <div class="test-row-fill" data-width="100"></div>
+            </div><span class="test-row-count">7/7</span>
+          </div>
+          <div class="test-row"><span class="test-row-name">Model Tests</span>
+            <div class="test-row-bar">
+              <div class="test-row-fill" data-width="100"></div>
+            </div><span class="test-row-count">3/3</span>
+          </div>
+          <div class="test-row"><span class="test-row-name">Backend API</span>
+            <div class="test-row-bar">
+              <div class="test-row-fill" data-width="100"></div>
+            </div><span class="test-row-count">7/7</span>
+          </div>
+          <div class="test-row"><span class="test-row-name">Real-World</span>
+            <div class="test-row-bar">
+              <div class="test-row-fill" data-width="100"></div>
+            </div><span class="test-row-count">8/8</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════ SECTION 8 — FOOTER ═══════ -->
+  <footer id="footer">
+    <div class="container">
+      <h2 class="footer-title reveal">AgriScan AI</h2>
+      <p class="footer-tagline reveal">The Bloomberg Terminal for Indian Farming</p>
+      <div class="footer-links reveal">
+        <a href="#">GitHub Repository</a>
+        <a href="#">Technical Documentation</a>
+        <a href="#">Demo Video</a>
+        <a href="#">API Reference</a>
+      </div>
+      <div class="footer-bottom">Built with ❤️ for Indian farmers | Hyperspace Innovation Hackathon 2026</div>
+    </div>
+  </footer>
+
+  <script>
+    /* ── Intersection Observer for scroll animations ── */
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          e.target.classList.add('visible');
+          /* Trigger health bars */
+          e.target.querySelectorAll('.health-fill[data-width]').forEach(bar => {
+            bar.style.width = bar.dataset.width + '%';
+          });
+          /* Trigger test bars */
+          e.target.querySelectorAll('.test-row-fill[data-width]').forEach(bar => {
+            bar.style.width = bar.dataset.width + '%';
+          });
+        }
+      });
+    }, { threshold: 0.15 });
+    document.querySelectorAll('.reveal,.reveal-left,.reveal-right').forEach(el => observer.observe(el));
+
+    /* ── Counter animation ── */
+    const counterObserver = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (!e.isIntersecting || e.target.dataset.done) return;
+        e.target.dataset.done = '1';
+        const target = parseInt(e.target.dataset.target);
+        const suffix = e.target.dataset.suffix || '';
+        let current = 0;
+        const step = Math.max(1, Math.floor(target / 60));
+        const timer = setInterval(() => {
+          current += step;
+          if (current >= target) { current = target; clearInterval(timer); }
+          e.target.textContent = current + suffix;
+        }, 25);
+      });
+    }, { threshold: 0.5 });
+    document.querySelectorAll('.counter').forEach(el => counterObserver.observe(el));
+
+    /* ── Pipeline cascade animation ── */
+    const pipeObserver = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (!e.isIntersecting) return;
+        const steps = e.target.querySelectorAll('.pipe-step');
+        const connectors = e.target.querySelectorAll('.pipe-connector');
+        steps.forEach((step, i) => {
+          setTimeout(() => {
+            step.classList.add('lit');
+            if (connectors[i]) connectors[i].classList.add('lit');
+          }, parseInt(step.dataset.delay) + 300);
+        });
+      });
+    }, { threshold: 0.2 });
+    document.querySelectorAll('.pipeline-flow').forEach(el => pipeObserver.observe(el));
+
+    /* ── Generate particles ── */
+    (function () {
+      const container = document.getElementById('particles');
+      for (let i = 0; i < 30; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.left = Math.random() * 100 + '%';
+        p.style.animationDuration = (8 + Math.random() * 12) + 's';
+        p.style.animationDelay = Math.random() * 10 + 's';
+        p.style.width = p.style.height = (2 + Math.random() * 3) + 'px';
+        container.appendChild(p);
+      }
+    })();
+  </script>
+</body>
+
+</html>

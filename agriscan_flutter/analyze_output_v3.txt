@@ -1,0 +1,11 @@
+﻿Analyzing 4 items...                                            
+
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\screens\notifications_screen.dart:141:40 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\screens\notifications_screen.dart:193:69 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\screens\notifications_screen.dart:310:60 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\screens\notifications_screen.dart:321:54 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\screens\notifications_screen.dart:354:64 - deprecated_member_use
+   info - Unnecessary braces in a string interpolation - lib\services\notification_service.dart:165:33 - unnecessary_brace_in_string_interps
+warning - The value of the local variable 'market' isn't used - lib\services\notification_service.dart:306:19 - unused_local_variable
+   info - Statements in an if should be enclosed in a block - lib\services\notification_service.dart:343:7 - curly_braces_in_flow_control_structures
+

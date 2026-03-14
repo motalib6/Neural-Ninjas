@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgriScan AI — Emergency Demo</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+
+    body {
+      font-family: 'Inter', 'Segoe UI', sans-serif;
+      background: #0a1a0a;
+      color: #fff;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .slide {
+      display: none;
+      width: 100vw;
+      height: 100vh;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 60px;
+      text-align: center;
+      position: relative;
+    }
+
+    .slide.active {
+      display: flex;
+      animation: fadeIn 0.5s ease;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        transform: scale(1);
+      }
+
+      50% {
+        transform: scale(1.05);
+      }
+    }
+
+    @keyframes countUp {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+
+    @keyframes slideIn {
+      from {
+        transform: translateX(-30px);
+        opacity: 0;
+      }
+
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    @keyframes shimmer {
+      0% {
+        background-position: -200% center;
+      }
+
+      100% {
+        background-position: 200% center;
+      }
+    }
+
+    h1 {
+      font-size: 3.2em;
+      margin-bottom: 15px;
+      font-weight: 800;
+    }
+
+    h2 {
+      font-size: 2.2em;
+      margin-bottom: 30px;
+      color: #4CAF50;
+      font-weight: 700;
+    }
+
+    p,
+    li {
+      font-size: 1.4em;
+      line-height: 1.8;
+      color: #ccc;
+    }
+
+    .big-number {
+      font-size: 5em;
+      font-weight: 800;
+      color: #4CAF50;
+      margin: 20px 0;
+      animation: pulse 2s infinite;
+    }
+
+    .stat-row {
+      display: flex;
+      gap: 30px;
+      margin: 30px 0;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .stat-box {
+      background: rgba(76, 175, 80, 0.1);
+      border: 2px solid rgba(76, 175, 80, 0.3);
+      border-radius: 16px;
+      padding: 25px 35px;
+      min-width: 180px;
+      backdrop-filter: blur(10px);
+      transition: all 0.3s ease;
+    }
+
+    .stat-box:hover {
+      transform: translateY(-5px);
+      border-color: #4CAF50;
+      box-shadow: 0 10px 30px rgba(76, 175, 80, 0.2);
+    }
+
+    .stat-box .val {
+      font-size: 2.2em;
+      font-weight: 800;
+      color: #4CAF50;
+    }
+
+    .stat-box .label {
+      font-size: 0.85em;
+      color: #999;
+      margin-top: 8px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .bar-container {
+      width: 75%;
+      max-width: 600px;
+      margin: 10px auto;
+    }
+
+    .bar {
+      height: 28px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin: 8px 0;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 14px;
+      transition: width 2s cubic-bezier(0.4, 0, 0.2, 1);
+      width: 0;
+      position: relative;
+    }
+
+    .bar-fill::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+      background-size: 200% 100%;
+      animation: shimmer 2s infinite;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9em;
+      color: #aaa;
+      padding: 0 5px;
+    }
+
+    .fill-green {
+      background: linear-gradient(90deg, #2E7D32, #4CAF50, #66BB6A);
+    }
+
+    .fill-red {
+      background: linear-gradient(90deg, #C62828, #EF5350, #EF9A9A);
+    }
+
+    .fill-orange {
+      background: linear-gradient(90deg, #E65100, #FF9800, #FFB74D);
+    }
+
+    .fill-yellow {
+      background: linear-gradient(90deg, #F9A825, #FFC107, #FFD54F);
+    }
+
+    .action-list {
+      text-align: left;
+      max-width: 700px;
+      margin: 0 auto;
+    }
+
+    .action-item {
+      background: rgba(255, 255, 255, 0.04);
+      border-left: 4px solid #4CAF50;
+      padding: 15px 25px;
+      margin: 12px 0;
+      border-radius: 0 14px 14px 0;
+      font-size: 1.1em;
+      transition: all 0.3s ease;
+    }
+
+    .action-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+      transform: translateX(5px);
+    }
+
+    .action-item.urgent {
+      border-color: #f44336;
+    }
+
+    .nav {
+      position: fixed;
+      bottom: 25px;
+      display: flex;
+      gap: 15px;
+      z-index: 100;
+    }
+
+    .nav button {
+      background: linear-gradient(135deg, #2E7D32, #4CAF50);
+      color: #fff;
+      border: none;
+      padding: 12px 30px;
+      border-radius: 30px;
+      font-size: 1em;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+    }
+
+    .nav button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(76, 175, 80, 0.5);
+    }
+
+    .slide-counter {
+      position: fixed;
+      top: 20px;
+      right: 30px;
+      font-size: 0.9em;
+      color: #555;
+      font-weight: 600;
+      letter-spacing: 1px;
+    }
+
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #2E7D32, #4CAF50, #81C784);
+      transition: width 0.5s ease;
+      z-index: 200;
+    }
+
+    .footer {
+      position: fixed;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.75em;
+      color: #333;
+      letter-spacing: 1px;
+    }
+
+    .logo {
+      font-size: 4.5em;
+      margin-bottom: 10px;
+    }
+
+    .pipeline {
+      text-align: left;
+      max-width: 600px;
+    }
+
+    .pipe-step {
+      padding: 14px 20px;
+      margin: 8px 0;
+      background: rgba(76, 175, 80, 0.08);
+      border-radius: 12px;
+      font-size: 1.1em;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      border: 1px solid rgba(76, 175, 80, 0.15);
+      transition: all 0.3s ease;
+    }
+
+    .pipe-step:hover {
+      border-color: #4CAF50;
+      background: rgba(76, 175, 80, 0.15);
+    }
+
+    .pipe-step .icon {
+      font-size: 1.5em;
+    }
+
+    .pipe-step .time {
+      margin-left: auto;
+      color: #4CAF50;
+      font-size: 0.85em;
+      font-weight: 600;
+    }
+
+    .mandi-card {
+      background: linear-gradient(135deg, #1B5E20, #2E7D32);
+      border-radius: 20px;
+      padding: 40px 50px;
+      min-width: 400px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+    }
+
+    .mandi-price {
+      font-size: 3.5em;
+      font-weight: 800;
+    }
+
+    .notif-card {
+      background: rgba(255, 255, 255, 0.04);
+      border-left: 4px solid #FF9800;
+      padding: 18px 25px;
+      margin: 12px 0;
+      border-radius: 0 14px 14px 0;
+      text-align: left;
+      max-width: 600px;
+      transition: all 0.3s ease;
+    }
+
+    .notif-card:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .loading-bar {
+      width: 300px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 3px;
+      margin: 15px auto;
+      overflow: hidden;
+    }
+
+    .loading-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #4CAF50, #81C784);
+      border-radius: 3px;
+      animation: loadingAnim 2s ease-out forwards;
+      width: 0;
+    }
+
+    @keyframes loadingAnim {
+      to {
+        width: 100%;
+      }
+    }
+
+    .formula-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(76, 175, 80, 0.3);
+      border-radius: 12px;
+      padding: 20px 30px;
+      margin: 15px auto;
+      max-width: 500px;
+      font-family: monospace;
+      font-size: 1.1em;
+      color: #81C784;
+    }
+
+    .bg-glow {
+      position: absolute;
+      width: 400px;
+      height: 400px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(76, 175, 80, 0.08) 0%, transparent 70%);
+      pointer-events: none;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="progress-bar" id="progressBar"></div>
+
+  <!-- SLIDE 1: Title -->
+  <div class="slide active" id="s1">
+    <div class="bg-glow" style="top:-100px;left:-100px"></div>
+    <div class="bg-glow" style="bottom:-100px;right:-100px"></div>
+    <div class="logo">🌾</div>
+    <h1>AgriScan AI</h1>
+    <h2>Drone-to-Decision Intelligence</h2>
+    <p>Precision Agriculture for 140 Million Indian Farmers</p>
+    <div class="stat-row" style="margin-top:40px">
+      <div class="stat-box">
+        <div class="val">5</div>
+        <div class="label">AI Models</div>
+      </div>
+      <div class="stat-box">
+        <div class="val">54K</div>
+        <div class="label">Training Images</div>
+      </div>
+      <div class="stat-box">
+        <div class="val">&lt;5s</div>
+        <div class="label">Analysis Time</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 2: Problem -->
+  <div class="slide" id="s2">
+    <h2>The Problem</h2>
+    <div class="big-number">₹50,000 Cr</div>
+    <p>Lost in crop yield every year in India</p>
+    <p style="margin-top:20px; color:#FF9800; font-weight:600">Because farmers can't see leaf-level problems until it's
+      too late</p>
+  </div>
+
+  <!-- SLIDE 3: Pipeline + Loading -->
+  <div class="slide" id="s3">
+    <h2>5-Step AI Pipeline</h2>
+    <div class="pipeline">
+      <div class="pipe-step" style="animation-delay:0.1s"><span class="icon">📸</span> Drone captures crop image <span
+          class="time">0ms</span></div>
+      <div class="pipe-step" style="animation-delay:0.3s"><span class="icon">🤖</span> YOLOv8 → Disease Detection (38
+        classes) <span class="time" id="p1">...</span></div>
+      <div class="pipe-step" style="animation-delay:0.5s"><span class="icon">🔬</span> OpenCV HSV → NPK Health Analysis
+        <span class="time" id="p2">...</span></div>
+      <div class="pipe-step" style="animation-delay:0.7s"><span class="icon">🌤️</span> OpenWeatherMap → Live Weather
+        Data <span class="time" id="p3">...</span></div>
+      <div class="pipe-step" style="animation-delay:0.9s"><span class="icon">📊</span> Random Forest → Yield Prediction
+        <span class="time" id="p4">...</span></div>
+    </div>
+    <div class="loading-bar">
+      <div class="loading-fill" id="pipelineLoader"></div>
+    </div>
+    <p style="font-size:0.9em; color:#666; margin-top:10px">All models run locally — zero cloud cost</p>
+  </div>
+
+  <!-- SLIDE 4: Disease Detection -->
+  <div class="slide" id="s4">
+    <h2>🤖 YOLOv8 Disease Detection</h2>
+    <div class="stat-row">
+      <div class="stat-box">
+        <div class="val">Early Blight</div>
+        <div class="label">Disease Detected</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" id="confVal">0%</div>
+        <div class="label">Confidence</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" style="color:#f44336">HIGH</div>
+        <div class="label">Severity</div>
+      </div>
+    </div>
+    <div class="loading-bar">
+      <div class="loading-fill"></div>
+    </div>
+    <p style="margin-top:20px">Trained on PlantVillage dataset — 54,306 images, 38 disease classes</p>
+  </div>
+
+  <!-- SLIDE 5: Health Analysis with animated bars -->
+  <div class="slide" id="s5">
+    <h2>🔬 OpenCV Health Analysis</h2>
+    <div class="big-number" id="healthScore">0%</div>
+    <p style="margin-bottom:25px; font-weight:600">Plant Health Score</p>
+    <div class="bar-container">
+      <div class="bar-label"><span>Nitrogen (N)</span><span id="nLabel" style="color:#f44336">Analyzing...</span></div>
+      <div class="bar">
+        <div class="bar-fill fill-red" data-width="34" id="nBar"></div>
+      </div>
+      <div class="bar-label"><span>Phosphorus (P)</span><span id="pLabel" style="color:#4CAF50">Analyzing...</span>
+      </div>
+      <div class="bar">
+        <div class="bar-fill fill-green" data-width="68" id="pBar"></div>
+      </div>
+      <div class="bar-label"><span>Potassium (K)</span><span id="kLabel" style="color:#FF9800">Analyzing...</span></div>
+      <div class="bar">
+        <div class="bar-fill fill-orange" data-width="41" id="kBar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 6: Weather -->
+  <div class="slide" id="s6">
+    <h2>🌤️ Live Weather — Nagpur, Maharashtra</h2>
+    <div class="stat-row">
+      <div class="stat-box">
+        <div class="val">34.2°C</div>
+        <div class="label">Temperature</div>
+      </div>
+      <div class="stat-box">
+        <div class="val">84%</div>
+        <div class="label">Humidity</div>
+      </div>
+      <div class="stat-box">
+        <div class="val">🌧️</div>
+        <div class="label">Light Rain</div>
+      </div>
+    </div>
+    <div class="loading-bar">
+      <div class="loading-fill"></div>
+    </div>
+    <p style="margin-top:25px; color:#FF9800; font-weight:600">⚠️ Heat stress + high humidity = fungal risk</p>
+    <p style="font-size:0.85em; color:#666; margin-top:10px">Source: OpenWeatherMap API — real-time data</p>
+  </div>
+
+  <!-- SLIDE 7: Yield Prediction -->
+  <div class="slide" id="s7">
+    <h2>📊 Yield Prediction (Random Forest)</h2>
+    <div class="big-number" id="yieldVal">0</div>
+    <p style="font-weight:600; font-size:1.2em">Tons per Hectare</p>
+    <div class="stat-row" style="margin-top:20px">
+      <div class="stat-box">
+        <div class="val">4.50</div>
+        <div class="label">Base Yield (T/Ha)</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" style="color:#f44336">-29.3%</div>
+        <div class="label">Yield Loss</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" style="color:#f44336">₹61,530</div>
+        <div class="label">Economic Loss</div>
+      </div>
+    </div>
+    <div class="formula-box">4.5 × 0.58<sub>health</sub> × 0.90<sub>heat</sub> × 0.93<sub>rain</sub> = 3.18 T/Ha</div>
+  </div>
+
+  <!-- SLIDE 8: Action Plan -->
+  <div class="slide" id="s8">
+    <h2>✅ AI-Generated Action Plan</h2>
+    <div class="action-list">
+      <div class="action-item urgent">🔴 URGENT: Apply Urea (46% N) @ 30 kg/acre — within 3 days</div>
+      <div class="action-item urgent">🔴 Apply fungicide for Early Blight — Mancozeb @ 2g/L</div>
+      <div class="action-item">🟡 Irrigate before 8 AM tomorrow — heat stress mitigation</div>
+      <div class="action-item">🟢 Apply MOP @ 10 kg/acre — Potassium supplement</div>
+    </div>
+  </div>
+
+  <!-- SLIDE 9: Mandi Prices -->
+  <div class="slide" id="s9">
+    <h2>📈 Mandi Price Tracker</h2>
+    <div class="mandi-card">
+      <div style="color:#fff9; font-size:0.9em; text-transform:uppercase; letter-spacing:2px">Wheat — Maharashtra</div>
+      <div class="mandi-price">₹2,280<span style="font-size:0.4em; font-weight:400">/quintal</span></div>
+      <div style="color:#fff7; margin-top:10px">Modal Price (avg of 3 mandis)</div>
+      <div style="margin-top:20px; padding:14px; background:rgba(0,0,0,0.2); border-radius:12px; font-size:0.95em">
+        ✅ Rate MSP (₹2,275) se ₹5 zyada hai — Bechna theek hai
+      </div>
+    </div>
+    <p style="font-size:0.85em; color:#666; margin-top:15px">Source: Government AGMARKNET API</p>
+  </div>
+
+  <!-- SLIDE 10: Notifications -->
+  <div class="slide" id="s10">
+    <h2>🔔 Smart Weather Notifications</h2>
+    <div class="notif-card" style="border-color:#f44336">
+      <strong>🌧️ Baarish Alert — Potassium Khatra</strong><br>
+      <span style="color:#aaa">Nagpur mein baarish ho rahi hai. MOP daalein — 3 din ke andar.</span>
+    </div>
+    <div class="notif-card" style="border-color:#f44336">
+      <strong>🌡️ URGENT: Bahut Zyada Garmi!</strong><br>
+      <span style="color:#aaa">Temperature 40°C cross kar gaya. Abhi sinchai karein!</span>
+    </div>
+    <div class="notif-card" style="border-color:#FF9800">
+      <strong>🧪 Nitrogen Kam Hai</strong><br>
+      <span style="color:#aaa">Urea @ 15 kg/acre — 3 din mein daalein. Chlorosis detect hua hai.</span>
+    </div>
+    <p style="margin-top:20px; font-size:0.9em; color:#4CAF50">APScheduler: Checks every 30 minutes automatically</p>
+  </div>
+
+  <!-- SLIDE 11: Tests -->
+  <div class="slide" id="s11">
+    <h2>🧪 Testing & Quality</h2>
+    <div class="big-number" style="color:#4CAF50" id="testCount">0/25</div>
+    <p style="font-weight:600">Automated Tests Passed</p>
+    <div class="stat-row" style="margin-top:30px">
+      <div class="stat-box">
+        <div class="val">₹0</div>
+        <div class="label">Cloud Cost</div>
+      </div>
+      <div class="stat-box">
+        <div class="val">SQLite</div>
+        <div class="label">Database</div>
+      </div>
+      <div class="stat-box">
+        <div class="val">Flask</div>
+        <div class="label">Backend</div>
+      </div>
+      <div class="stat-box">
+        <div class="val">Flutter</div>
+        <div class="label">Frontend</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 12: Business -->
+  <div class="slide" id="s12">
+    <h2>💰 Revenue Model</h2>
+    <div class="stat-row">
+      <div class="stat-box">
+        <div class="val">₹499</div>
+        <div class="label">/month/farmer</div>
+      </div>
+      <div class="stat-box">
+        <div class="val">140M</div>
+        <div class="label">Indian Farmers</div>
+      </div>
+      <div class="stat-box">
+        <div class="val">₹7 Cr</div>
+        <div class="label">ARR @ 0.1%</div>
+      </div>
+    </div>
+    <p style="margin-top:30px; font-weight:600">Government integration: PMFBY crop insurance</p>
+    <p style="color:#aaa">Year 2: Anonymized data → seed companies & agri-tech firms</p>
+  </div>
+
+  <!-- SLIDE 13: Closing -->
+  <div class="slide" id="s13">
+    <div class="bg-glow" style="top:50%;left:50%;transform:translate(-50%,-50%)"></div>
+    <div class="logo">🌾</div>
+    <h1>AgriScan AI</h1>
+    <h2>The Bloomberg Terminal for Indian Farming</h2>
+    <p style="font-size:1.6em; margin-top:30px">Every day this doesn't exist,<br>farmers lose money.</p>
+    <p style="font-size:2em; color:#4CAF50; margin-top:20px; font-weight:800">We are changing that.</p>
+    <p style="margin-top:40px; color:#666; font-size:1.2em">Thank you.</p>
+  </div>
+
+  <div class="slide-counter" id="counter">1 / 13</div>
+  <div class="nav">
+    <button onclick="prev()">← Previous</button>
+    <button onclick="next()">Next →</button>
+    <button onclick="toggleFullscreen()">⛶ Fullscreen</button>
+  </div>
+  <div class="footer">AgriScan AI — Emergency Offline Demo | Arrow keys ← → | F = Fullscreen | Space = Next</div>
+
+  <script>
+    let current = 1;
+    const total = 13;
+
+    function show(n) {
+      document.querySelectorAll('.slide').forEach(s => s.classList.remove('active'));
+      const slide = document.getElementById('s' + n);
+      slide.classList.add('active');
+      document.getElementById('counter').textContent = n + ' / ' + total;
+      document.getElementById('progressBar').style.width = ((n / total) * 100) + '%';
+
+      // Slide-specific animations
+      if (n === 3) animatePipeline();
+      if (n === 4) animateConfidence();
+      if (n === 5) animateHealth();
+      if (n === 7) animateYield();
+      if (n === 11) animateTests();
+    }
+
+    function next() { if (current < total) { current++; show(current); } }
+    function prev() { if (current > 1) { current--; show(current); } }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+
+    // ── Slide Animations ─────────────────────────────────────
+    function animatePipeline() {
+      const steps = [
+        { id: 'p1', time: 1234, delay: 500 },
+        { id: 'p2', time: 312, delay: 1200 },
+        { id: 'p3', time: 847, delay: 1800 },
+        { id: 'p4', time: 123, delay: 2400 },
+      ];
+      steps.forEach(s => {
+        document.getElementById(s.id).textContent = '...';
+        setTimeout(() => {
+          document.getElementById(s.id).textContent = s.time + 'ms ✅';
+        }, s.delay);
+      });
+    }
+
+    function animateConfidence() {
+      const el = document.getElementById('confVal');
+      let val = 0;
+      const target = 74.5;
+      const interval = setInterval(() => {
+        val += 1.5;
+        if (val >= target) { val = target; clearInterval(interval); }
+        el.textContent = val.toFixed(1) + '%';
+      }, 30);
+    }
+
+    function animateHealth() {
+      // Animate health score counting up
+      const el = document.getElementById('healthScore');
+      let val = 0;
+      const target = 52;
+      const interval = setInterval(() => {
+        val += 1;
+        if (val >= target) { val = target; clearInterval(interval); }
+        el.textContent = val + '%';
+      }, 30);
+
+      // Animate NPK bars
+      setTimeout(() => {
+        document.getElementById('nBar').style.width = '34%';
+        document.getElementById('nLabel').textContent = 'LOW — 34%';
+      }, 400);
+      setTimeout(() => {
+        document.getElementById('pBar').style.width = '68%';
+        document.getElementById('pLabel').textContent = 'OPTIMAL — 68%';
+      }, 800);
+      setTimeout(() => {
+        document.getElementById('kBar').style.width = '41%';
+        document.getElementById('kLabel').textContent = 'LOW — 41%';
+      }, 1200);
+    }
+
+    function animateYield() {
+      const el = document.getElementById('yieldVal');
+      let val = 0;
+      const target = 3.18;
+      const interval = setInterval(() => {
+        val += 0.06;
+        if (val >= target) { val = target; clearInterval(interval); }
+        el.textContent = val.toFixed(2);
+      }, 30);
+    }
+
+    function animateTests() {
+      const el = document.getElementById('testCount');
+      let val = 0;
+      const interval = setInterval(() => {
+        val++;
+        if (val > 25) { clearInterval(interval); return; }
+        el.textContent = val + '/25';
+        if (val === 25) el.textContent = '25/25 ✅';
+      }, 80);
+    }
+
+    // ── Keyboard Navigation ──────────────────────────────────
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+      if (e.key === 'ArrowLeft') prev();
+      if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+      if (e.key === 'Home') { current = 1; show(1); }
+      if (e.key === 'End') { current = total; show(total); }
+    });
+
+    // ── Touch Swipe ──────────────────────────────────────────
+    let touchX = 0;
+    document.addEventListener('touchstart', e => touchX = e.touches[0].clientX, { passive: true });
+    document.addEventListener('touchend', e => {
+      const diff = e.changedTouches[0].clientX - touchX;
+      if (diff < -50) next();
+      if (diff > 50) prev();
+    }, { passive: true });
+  </script>
+</body>
+
+</html>

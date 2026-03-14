@@ -1,0 +1,1 @@
+﻿   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\widgets\ios\notification_cell_ios.dart:67:43 - deprecated_member_use

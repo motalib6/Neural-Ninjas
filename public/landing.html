@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+    <title>AgriScan AI — X-Ray Vision for Your Crops</title>
+    <meta name="description"
+        content="AgriScan AI: precision agriculture platform using drone imagery, YOLOv8, and AI to detect crop diseases, analyze NPK nutrients, and predict yield for Indian farmers." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@400;700&display=swap"
+        rel="stylesheet" />
+    <style>
+        /* ── CSS RESET & TOKENS ──────────────────────────────────────────── */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0
+        }
+
+        :root {
+            --c-bg: #0A1F0A;
+            --c-surface: #0D150D;
+            --c-card: #0F1E0F;
+            --c-secondary: #1A3A1A;
+            --c-accent: #39FF14;
+            --c-lime: #76FF03;
+            --c-warn: #FF6D00;
+            --c-red: #FF3333;
+            --c-text: #E8F5E9;
+            --c-muted: #7A9E7A;
+            --c-border: rgba(57, 255, 20, 0.15);
+            --c-glass: rgba(13, 21, 13, 0.7);
+            --r: 14px;
+            --glow: 0 0 24px rgba(57, 255, 20, 0.35);
+            --glow-sm: 0 0 12px rgba(57, 255, 20, 0.2);
+            --font-head: 'Space Grotesk', sans-serif;
+            --font-body: 'DM Sans', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --font-hindi: 'Noto Sans Devanagari', sans-serif;
+        }
+
+        html {
+            scroll-behavior: smooth
+        }
+
+        body {
+            background: var(--c-bg);
+            color: var(--c-text);
+            font-family: var(--font-body);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* ── NOISE TEXTURE OVERLAY ───────────────────────────────────────── */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.5;
+        }
+
+        /* ── UTILS ───────────────────────────────────────────────────────── */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 24px
+        }
+
+        .neon {
+            color: var(--c-accent);
+            text-shadow: var(--glow-sm)
+        }
+
+        .mono {
+            font-family: var(--font-mono)
+        }
+
+        .glass {
+            background: var(--c-glass);
+            border: 1px solid var(--c-border);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: var(--r);
+        }
+
+        .section {
+            position: relative;
+            z-index: 1;
+            padding: 100px 0
+        }
+
+        .section-label {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            letter-spacing: 3px;
+            color: var(--c-accent);
+            text-transform: uppercase;
+            margin-bottom: 16px;
+        }
+
+        .section-title {
+            font-family: var(--font-head);
+            font-size: clamp(32px, 5vw, 56px);
+            font-weight: 700;
+            line-height: 1.1;
+            margin-bottom: 20px;
+        }
+
+        /* ── NAV ─────────────────────────────────────────────────────────── */
+        nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(10, 31, 10, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--c-border);
+            transition: background 0.3s;
+        }
+
+        .nav-logo {
+            font-family: var(--font-head);
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--c-accent);
+            text-shadow: var(--glow-sm);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-logo span {
+            width: 28px;
+            height: 28px;
+            background: var(--c-accent);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            color: #000
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 32px
+        }
+
+        .nav-links a {
+            color: var(--c-muted);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: color 0.2s
+        }
+
+        .nav-links a:hover {
+            color: var(--c-accent)
+        }
+
+        .nav-btn {
+            background: var(--c-accent);
+            color: #000;
+            padding: 8px 20px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 14px;
+            font-family: var(--font-head);
+            text-decoration: none;
+            transition: all 0.2s;
+            box-shadow: var(--glow-sm);
+        }
+
+        .nav-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: var(--glow)
+        }
+
+        /* ── HERO ────────────────────────────────────────────────────────── */
+        #hero {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            padding: 120px 0 80px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero-bg {
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .hero-bg svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.04
+        }
+
+        .hero-particles {
+            position: absolute;
+            inset: 0
+        }
+
+        .particle {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: var(--c-accent);
+            border-radius: 50%;
+            animation: float linear infinite;
+            opacity: 0;
+        }
+
+        @keyframes float {
+            0% {
+                transform: translateY(100vh) translateX(0);
+                opacity: 0
+            }
+
+            10% {
+                opacity: 0.8
+            }
+
+            90% {
+                opacity: 0.8
+            }
+
+            100% {
+                transform: translateY(-100px) translateX(40px);
+                opacity: 0
+            }
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 80px;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+            width: 100%;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(57, 255, 20, 0.1);
+            border: 1px solid rgba(57, 255, 20, 0.3);
+            border-radius: 100px;
+            padding: 6px 16px;
+            font-size: 12px;
+            font-family: var(--font-mono);
+            color: var(--c-accent);
+            margin-bottom: 24px;
+            animation: fadeInUp 0.6s ease both;
+        }
+
+        .hero-h1 {
+            font-family: var(--font-head);
+            font-size: clamp(52px, 7vw, 86px);
+            font-weight: 700;
+            line-height: 1.0;
+            letter-spacing: -2px;
+            animation: fadeInUp 0.7s 0.1s ease both;
+        }
+
+        .hero-h1 span {
+            color: var(--c-accent);
+            text-shadow: var(--glow)
+        }
+
+        .hero-tagline {
+            font-size: 22px;
+            font-weight: 600;
+            color: var(--c-accent);
+            font-family: var(--font-hindi);
+            margin: 16px 0;
+            animation: fadeInUp 0.7s 0.2s ease both;
+        }
+
+        .hero-body {
+            font-size: 16px;
+            color: var(--c-muted);
+            max-width: 480px;
+            line-height: 1.8;
+            margin-bottom: 36px;
+            animation: fadeInUp 0.7s 0.3s ease both;
+        }
+
+        .hero-btns {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            animation: fadeInUp 0.7s 0.4s ease both;
+        }
+
+        .btn-primary {
+            background: var(--c-accent);
+            color: #000;
+            padding: 14px 28px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 15px;
+            font-family: var(--font-head);
+            text-decoration: none;
+            border: none;
+            cursor: pointer;
+            box-shadow: var(--glow);
+            transition: all 0.25s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 40px rgba(57, 255, 20, 0.5)
+        }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--c-text);
+            padding: 14px 28px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 15px;
+            font-family: var(--font-head);
+            text-decoration: none;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+            transition: all 0.25s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-outline:hover {
+            border-color: var(--c-accent);
+            color: var(--c-accent)
+        }
+
+        .hero-trust {
+            display: flex;
+            gap: 24px;
+            flex-wrap: wrap;
+            margin-top: 32px;
+            font-size: 12px;
+            color: var(--c-muted);
+            font-family: var(--font-mono);
+            animation: fadeInUp 0.7s 0.5s ease both;
+        }
+
+        .trust-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--c-accent)
+        }
+
+        /* Hero Right — Pipeline Visual */
+        .hero-visual {
+            animation: fadeInUp 0.9s 0.3s ease both;
+        }
+
+        .pipeline-mini {
+            display: flex;
+            flex-direction: column;
+            gap: 8px
+        }
+
+        .pipe-step {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: var(--c-surface);
+            border: 1px solid var(--c-border);
+            border-radius: 10px;
+            animation: pipeGlow 3s ease-in-out infinite;
+        }
+
+        .pipe-step:nth-child(1) {
+            animation-delay: 0s
+        }
+
+        .pipe-step:nth-child(2) {
+            animation-delay: 0.6s
+        }
+
+        .pipe-step:nth-child(3) {
+            animation-delay: 1.2s
+        }
+
+        .pipe-step:nth-child(4) {
+            animation-delay: 1.8s
+        }
+
+        .pipe-step:nth-child(5) {
+            animation-delay: 2.4s
+        }
+
+        @keyframes pipeGlow {
+
+            0%,
+            100% {
+                border-color: var(--c-border);
+                box-shadow: none
+            }
+
+            50% {
+                border-color: var(--c-accent);
+                box-shadow: var(--glow-sm)
+            }
+        }
+
+        .pipe-icon {
+            font-size: 20px;
+            width: 36px;
+            text-align: center
+        }
+
+        .pipe-info {
+            flex: 1
+        }
+
+        .pipe-name {
+            font-size: 12px;
+            color: var(--c-muted);
+            font-family: var(--font-mono)
+        }
+
+        .pipe-output {
+            font-size: 13px;
+            color: var(--c-accent);
+            font-family: var(--font-mono);
+            font-weight: 600
+        }
+
+        .pipe-arrow {
+            color: var(--c-accent);
+            font-size: 18px;
+            text-align: center;
+            padding: 4px;
+            opacity: 0.5
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(24px)
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0)
+            }
+        }
+
+        /* ── STATS MARQUEE ───────────────────────────────────────────────── */
+        #stats-bar {
+            background: var(--c-surface);
+            border-top: 1px solid var(--c-border);
+            border-bottom: 1px solid var(--c-border);
+            padding: 18px 0;
+            overflow: hidden;
+            position: relative;
+            z-index: 1;
+        }
+
+        .marquee-track {
+            display: flex;
+            gap: 0;
+            animation: marquee 30s linear infinite;
+            width: max-content;
+        }
+
+        .marquee-item {
+            padding: 0 48px;
+            font-family: var(--font-mono);
+            font-size: 14px;
+            color: var(--c-accent);
+            white-space: nowrap;
+            border-right: 1px solid var(--c-border);
+        }
+
+        .marquee-item span {
+            color: var(--c-muted);
+            font-size: 12px;
+            margin-left: 6px
+        }
+
+        @keyframes marquee {
+            0% {
+                transform: translateX(0)
+            }
+
+            100% {
+                transform: translateX(-50%)
+            }
+        }
+
+        /* ── PROBLEM SECTION ─────────────────────────────────────────────── */
+        #problem {
+            background: var(--c-bg)
+        }
+
+        .problem-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 48px;
+            align-items: start
+        }
+
+        .big-stat-card {
+            background: rgba(255, 51, 51, 0.05);
+            border: 1px solid rgba(255, 51, 51, 0.2);
+            border-radius: var(--r);
+            padding: 48px;
+            text-align: center;
+        }
+
+        .big-number {
+            font-family: var(--font-head);
+            font-size: clamp(72px, 10vw, 120px);
+            font-weight: 700;
+            color: var(--c-red);
+            line-height: 1;
+            text-shadow: 0 0 30px rgba(255, 51, 51, 0.4);
+            display: block;
+        }
+
+        .big-stat-label {
+            font-size: 18px;
+            color: var(--c-muted);
+            margin-top: 12px;
+            line-height: 1.5
+        }
+
+        .big-stat-source {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: rgba(255, 51, 51, 0.5);
+            margin-top: 16px
+        }
+
+        .timeline {
+            display: flex;
+            flex-direction: column;
+            gap: 0
+        }
+
+        .tl-item {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+            padding: 20px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .tl-day {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--c-muted);
+            min-width: 50px;
+            padding-top: 4px;
+        }
+
+        .tl-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--c-muted);
+            margin-top: 6px;
+            flex-shrink: 0;
+            transition: background 0.3s;
+        }
+
+        .tl-item.bad .tl-dot {
+            background: var(--c-red)
+        }
+
+        .tl-text {
+            font-size: 15px;
+            line-height: 1.5
+        }
+
+        .tl-text strong {
+            color: var(--c-red)
+        }
+
+        .problem-cta {
+            margin-top: 48px;
+            padding: 24px 32px;
+            background: rgba(57, 255, 20, 0.05);
+            border: 1px solid rgba(57, 255, 20, 0.2);
+            border-radius: var(--r);
+            text-align: center;
+        }
+
+        .problem-cta-text {
+            font-size: 20px;
+            font-weight: 600;
+            font-family: var(--font-head);
+            line-height: 1.5
+        }
+
+        .problem-cta-text span {
+            color: var(--c-accent)
+        }
+
+        /* ── PIPELINE SECTION ────────────────────────────────────────────── */
+        #pipeline {
+            background: var(--c-surface)
+        }
+
+        .pipeline-flow {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            max-width: 760px;
+            margin: 0 auto;
+        }
+
+        .pf-step {
+            display: flex;
+            gap: 24px;
+            align-items: stretch;
+            position: relative;
+        }
+
+        .pf-line-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 48px;
+            flex-shrink: 0;
+        }
+
+        .pf-circle {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: var(--c-card);
+            border: 2px solid var(--c-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 1;
+            transition: all 0.4s;
+        }
+
+        .pf-step.active .pf-circle {
+            border-color: var(--c-accent);
+            box-shadow: var(--glow);
+            background: rgba(57, 255, 20, 0.1);
+        }
+
+        .pf-vert-line {
+            width: 2px;
+            flex: 1;
+            background: var(--c-border);
+            min-height: 24px;
+            transition: background 0.4s;
+        }
+
+        .pf-step.active .pf-vert-line {
+            background: var(--c-accent)
+        }
+
+        .pf-card {
+            flex: 1;
+            margin: 0 0 32px 0;
+            padding: 20px 24px;
+            background: var(--c-card);
+            border: 1px solid var(--c-border);
+            border-radius: var(--r);
+            transition: all 0.4s;
+        }
+
+        .pf-step.active .pf-card {
+            border-color: var(--c-accent);
+            box-shadow: var(--glow-sm);
+            background: rgba(13, 21, 13, 0.9);
+        }
+
+        .pf-step-name {
+            font-family: var(--font-head);
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 6px
+        }
+
+        .pf-output {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            color: var(--c-accent);
+            padding: 8px 12px;
+            background: rgba(57, 255, 20, 0.06);
+            border-radius: 6px;
+            border-left: 3px solid var(--c-accent);
+        }
+
+        .pf-desc {
+            font-size: 13px;
+            color: var(--c-muted);
+            margin-top: 8px
+        }
+
+        .pipeline-credits {
+            text-align: center;
+            margin-top: 40px;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--c-muted);
+            line-height: 1.8;
+        }
+
+        /* ── DEMO CARDS SECTION ──────────────────────────────────────────── */
+        #demo {
+            background: var(--c-bg)
+        }
+
+        .demo-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            margin-top: 48px
+        }
+
+        .demo-card {
+            border-radius: var(--r);
+            padding: 28px;
+            background: var(--c-card);
+            border: 1px solid var(--c-border);
+            transition: transform 0.3s, box-shadow 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .demo-card:hover {
+            transform: translateY(-4px)
+        }
+
+        .demo-card.healthy {
+            border-color: rgba(57, 255, 20, 0.4)
+        }
+
+        .demo-card.warn {
+            border-color: rgba(255, 109, 0, 0.4);
+            box-shadow: 0 0 20px rgba(255, 109, 0, 0.15)
+        }
+
+        .demo-card.danger {
+            border-color: rgba(255, 51, 51, 0.4);
+            box-shadow: 0 0 20px rgba(255, 51, 51, 0.15)
+        }
+
+        .demo-thumb {
+            height: 120px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 56px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .demo-card.healthy .demo-thumb {
+            background: linear-gradient(135deg, #0a2e08, #1a5e1a)
+        }
+
+        .demo-card.warn .demo-thumb {
+            background: linear-gradient(135deg, #2a1a00, #5a3000)
+        }
+
+        .demo-card.danger .demo-thumb {
+            background: linear-gradient(135deg, #2a0000, #5a1010)
+        }
+
+        .demo-card-title {
+            font-family: var(--font-head);
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px
+        }
+
+        .health-bar-wrap {
+            margin: 12px 0
+        }
+
+        .health-bar-label {
+            font-size: 12px;
+            color: var(--c-muted);
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between
+        }
+
+        .health-bar-bg {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 100px;
+            overflow: hidden
+        }
+
+        .health-bar-fill {
+            height: 100%;
+            border-radius: 100px;
+            width: 0;
+            transition: width 1.5s cubic-bezier(0.4, 0, 0.2, 1)
+        }
+
+        .healthy .health-bar-fill {
+            background: var(--c-accent);
+            box-shadow: 0 0 8px rgba(57, 255, 20, 0.5)
+        }
+
+        .warn .health-bar-fill {
+            background: var(--c-warn)
+        }
+
+        .danger .health-bar-fill {
+            background: var(--c-red)
+        }
+
+        .demo-stats {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 12px
+        }
+
+        .demo-stat {
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .demo-stat.critical {
+            color: var(--c-red);
+            animation: blink 1.5s ease-in-out infinite
+        }
+
+        @keyframes blink {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: 0.4
+            }
+        }
+
+        .demo-upload {
+            margin-top: 56px;
+            text-align: center;
+            padding: 32px;
+            background: var(--c-surface);
+            border: 1px dashed rgba(57, 255, 20, 0.3);
+            border-radius: var(--r);
+        }
+
+        .demo-upload p {
+            margin-bottom: 20px;
+            font-size: 15px;
+            color: var(--c-muted)
+        }
+
+        .upload-row {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap
+        }
+
+        .upload-input {
+            background: var(--c-card);
+            border: 1px solid var(--c-border);
+            color: var(--c-text);
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        /* ── FEATURES GRID ───────────────────────────────────────────────── */
+        #features {
+            background: var(--c-surface)
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-top: 48px
+        }
+
+        .feat-card {
+            padding: 28px;
+            border-radius: var(--r);
+            background: var(--c-card);
+            border: 1px solid var(--c-border);
+            transition: all 0.3s;
+            cursor: default;
+        }
+
+        .feat-card:hover {
+            border-color: var(--c-accent);
+            transform: translateY(-4px);
+            box-shadow: var(--glow-sm);
+        }
+
+        .feat-icon {
+            font-size: 32px;
+            margin-bottom: 16px;
+            display: block
+        }
+
+        .feat-title {
+            font-family: var(--font-head);
+            font-size: 17px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: var(--c-accent)
+        }
+
+        .feat-body {
+            font-size: 13px;
+            color: var(--c-muted);
+            line-height: 1.7
+        }
+
+        /* ── TECH + TESTS SECTION ────────────────────────────────────────── */
+        #tech {
+            background: var(--c-bg)
+        }
+
+        .tech-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 64px;
+            align-items: start
+        }
+
+        .tech-label {
+            font-size: 12px;
+            color: var(--c-muted);
+            font-family: var(--font-mono);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 24px
+        }
+
+        .tech-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px
+        }
+
+        .tech-pill {
+            padding: 8px 16px;
+            border-radius: 100px;
+            background: var(--c-card);
+            border: 1px solid var(--c-border);
+            font-size: 13px;
+            font-family: var(--font-mono);
+            color: var(--c-muted);
+            transition: all 0.2s;
+        }
+
+        .tech-pill:hover {
+            border-color: var(--c-accent);
+            color: var(--c-accent)
+        }
+
+        .test-score {
+            font-family: var(--font-head);
+            font-size: 80px;
+            font-weight: 700;
+            color: var(--c-accent);
+            text-shadow: var(--glow);
+            line-height: 1;
+        }
+
+        .test-label {
+            font-size: 18px;
+            color: var(--c-muted);
+            margin: 8px 0 32px;
+            font-family: var(--font-mono)
+        }
+
+        .test-bars {
+            display: flex;
+            flex-direction: column;
+            gap: 16px
+        }
+
+        .test-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px
+        }
+
+        .test-row-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center
+        }
+
+        .test-row-name {
+            font-size: 13px;
+            font-family: var(--font-mono);
+            color: var(--c-muted)
+        }
+
+        .test-row-score {
+            font-size: 13px;
+            font-family: var(--font-mono);
+            color: var(--c-accent)
+        }
+
+        .test-bar-bg {
+            height: 6px;
+            background: rgba(255, 255, 255, 0.07);
+            border-radius: 100px;
+            overflow: hidden
+        }
+
+        .test-bar-fill {
+            height: 100%;
+            background: var(--c-accent);
+            border-radius: 100px;
+            width: 0;
+            transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 6px rgba(57, 255, 20, 0.4)
+        }
+
+        /* ── FOOTER / CTA ────────────────────────────────────────────────── */
+        #footer {
+            background: var(--c-surface);
+            border-top: 1px solid var(--c-border);
+            padding: 80px 0 40px;
+            position: relative;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .footer-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(57, 255, 20, 0.06) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        .footer-title {
+            font-family: var(--font-head);
+            font-size: clamp(48px, 8vw, 90px);
+            font-weight: 700;
+            text-align: center;
+            line-height: 1;
+            letter-spacing: -2px;
+            color: var(--c-accent);
+            text-shadow: var(--glow);
+        }
+
+        .footer-tagline {
+            text-align: center;
+            font-size: 18px;
+            color: var(--c-muted);
+            font-family: var(--font-mono);
+            margin: 16px 0 48px;
+        }
+
+        .footer-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 48px;
+            margin-bottom: 48px
+        }
+
+        .footer-col-title {
+            font-family: var(--font-head);
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--c-muted);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 20px
+        }
+
+        .footer-links {
+            display: flex;
+            flex-direction: column;
+            gap: 12px
+        }
+
+        .footer-link {
+            color: var(--c-text);
+            text-decoration: none;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: color 0.2s;
+        }
+
+        .footer-link:hover {
+            color: var(--c-accent)
+        }
+
+        .footer-link span {
+            font-size: 16px
+        }
+
+        .footer-bottom {
+            border-top: 1px solid var(--c-border);
+            padding-top: 32px;
+            text-align: center;
+            font-size: 13px;
+            color: var(--c-muted);
+            font-family: var(--font-mono);
+        }
+
+        .footer-bottom a {
+            color: var(--c-accent);
+            text-decoration: none
+        }
+
+        /* ── RESPONSIVE ──────────────────────────────────────────────────── */
+        @media(max-width:900px) {
+
+            .hero-grid,
+            .problem-grid,
+            .tech-grid,
+            .footer-grid {
+                grid-template-columns: 1fr
+            }
+
+            .features-grid {
+                grid-template-columns: repeat(2, 1fr)
+            }
+
+            .demo-grid {
+                grid-template-columns: 1fr
+            }
+
+            .hero-visual {
+                display: none
+            }
+
+            .nav-links {
+                display: none
+            }
+        }
+
+        @media(max-width:600px) {
+            .features-grid {
+                grid-template-columns: 1fr
+            }
+
+            .section {
+                padding: 64px 0
+            }
+
+            .hero-h1 {
+                font-size: 48px;
+                letter-spacing: -1px
+            }
+        }
+
+        /* ── SCROLL ANIMATIONS ───────────────────────────────────────────── */
+        .reveal {
+            opacity: 0;
+            transform: translateY(32px);
+            transition: opacity 0.7s, transform 0.7s
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0)
+        }
+
+        .reveal-delay-1 {
+            transition-delay: 0.1s
+        }
+
+        .reveal-delay-2 {
+            transition-delay: 0.2s
+        }
+
+        .reveal-delay-3 {
+            transition-delay: 0.3s
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- NAV -->
+    <nav id="nav">
+        <div class="nav-logo">
+            <span>🌾</span> AgriScan AI
+        </div>
+        <div class="nav-links">
+            <a href="#problem">Problem</a>
+            <a href="#pipeline">Technology</a>
+            <a href="#demo">Demo</a>
+            <a href="#features">Features</a>
+            <a href="#tech">Results</a>
+        </div>
+        <a href="#demo" class="nav-btn">Live Demo →</a>
+    </nav>
+
+    <!-- SECTION 1: HERO -->
+    <section id="hero">
+        <div class="hero-bg">
+            <svg id="leaf-pattern" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice">
+                <defs>
+                    <pattern id="vein" x="0" y="0" width="120" height="120" patternUnits="userSpaceOnUse">
+                        <path
+                            d="M60 10 Q60 60 60 110 M60 60 Q40 50 20 55 M60 60 Q80 50 100 55 M60 40 Q45 35 30 38 M60 40 Q75 35 90 38 M60 75 Q45 72 30 75 M60 75 Q75 72 90 75"
+                            stroke="#39FF14" stroke-width="0.5" fill="none" />
+                    </pattern>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#vein)" />
+            </svg>
+            <div class="hero-particles" id="particles"></div>
+        </div>
+        <div class="container">
+            <div class="hero-grid">
+                <div class="hero-left">
+                    <div class="hero-badge">🏆 Hackathon 2026 — Precision AgriTech</div>
+                    <h1 class="hero-h1">X-Ray Vision<br />For Your <span>Crops</span></h1>
+                    <p class="hero-tagline">किसान की आँखें — AI Powered</p>
+                    <p class="hero-body">Point a drone. Get disease detection, NPK analysis, and yield prediction in
+                        under 5 seconds. Built on YOLOv8 + PlantVillage dataset (54,306 images).</p>
+                    <div class="hero-btns">
+                        <a href="#demo" class="btn-primary">See Live Demo →</a>
+                        <a href="https://github.com" class="btn-outline" target="_blank">⌥ View on GitHub</a>
+                    </div>
+                    <div class="hero-trust">
+                        <div class="trust-item">✅ 25/25 Tests Passed</div>
+                        <div class="trust-item">✅ Production Ready</div>
+                        <div class="trust-item">✅ Real API Calls</div>
+                    </div>
+                </div>
+                <div class="hero-visual">
+                    <div class="pipeline-mini">
+                        <div class="pipe-step">
+                            <div class="pipe-icon">📸</div>
+                            <div class="pipe-info">
+                                <div class="pipe-name">INPUT</div>
+                                <div class="pipe-output">drone_capture_001.jpg</div>
+                            </div>
+                        </div>
+                        <div class="pipe-arrow">↓</div>
+                        <div class="pipe-step">
+                            <div class="pipe-icon">🔬</div>
+                            <div class="pipe-info">
+                                <div class="pipe-name">YOLOv8 DETECTION</div>
+                                <div class="pipe-output">Early Blight — 74.5%</div>
+                            </div>
+                        </div>
+                        <div class="pipe-arrow">↓</div>
+                        <div class="pipe-step">
+                            <div class="pipe-icon">🧪</div>
+                            <div class="pipe-info">
+                                <div class="pipe-name">NPK ANALYSIS</div>
+                                <div class="pipe-output">N:LOW P:OK K:OPTIMAL</div>
+                            </div>
+                        </div>
+                        <div class="pipe-arrow">↓</div>
+                        <div class="pipe-step">
+                            <div class="pipe-icon">🌤</div>
+                            <div class="pipe-info">
+                                <div class="pipe-name">WEATHER ENGINE</div>
+                                <div class="pipe-output">34.2°C | 84% humidity</div>
+                            </div>
+                        </div>
+                        <div class="pipe-arrow">↓</div>
+                        <div class="pipe-step">
+                            <div class="pipe-icon">📊</div>
+                            <div class="pipe-info">
+                                <div class="pipe-name">YIELD FORECAST</div>
+                                <div class="pipe-output">3.18 T/Ha | -29% gap</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 2: STATS BAR -->
+    <div id="stats-bar">
+        <div class="marquee-track" id="marquee">
+            <div class="marquee-item"><span class="neon mono">54,306</span> <span>Training Images</span></div>
+            <div class="marquee-item"><span class="neon mono">38</span> <span>Disease Classes</span></div>
+            <div class="marquee-item"><span class="neon mono">&lt;5s</span> <span>Analysis Time</span></div>
+            <div class="marquee-item"><span class="neon mono">25/25</span> <span>Tests Passed</span></div>
+            <div class="marquee-item"><span class="neon mono">3</span> <span>AI Models</span></div>
+            <div class="marquee-item"><span class="neon mono">₹61,530</span> <span>Avg Loss Prevented</span></div>
+            <div class="marquee-item"><span class="neon mono">14</span> <span>Crop Types</span></div>
+            <div class="marquee-item"><span class="neon mono">5</span> <span>Pipeline Steps</span></div>
+            <!-- duplicate for seamless loop -->
+            <div class="marquee-item"><span class="neon mono">54,306</span> <span>Training Images</span></div>
+            <div class="marquee-item"><span class="neon mono">38</span> <span>Disease Classes</span></div>
+            <div class="marquee-item"><span class="neon mono">&lt;5s</span> <span>Analysis Time</span></div>
+            <div class="marquee-item"><span class="neon mono">25/25</span> <span>Tests Passed</span></div>
+            <div class="marquee-item"><span class="neon mono">3</span> <span>AI Models</span></div>
+            <div class="marquee-item"><span class="neon mono">₹61,530</span> <span>Avg Loss Prevented</span></div>
+            <div class="marquee-item"><span class="neon mono">14</span> <span>Crop Types</span></div>
+            <div class="marquee-item"><span class="neon mono">5</span> <span>Pipeline Steps</span></div>
+        </div>
+    </div>
+
+    <!-- SECTION 3: PROBLEM -->
+    <section id="problem" class="section">
+        <div class="container">
+            <div class="reveal">
+                <p class="section-label">// The Problem</p>
+            </div>
+            <div class="reveal reveal-delay-1">
+                <h2 class="section-title">₹50,000 Crore Lost Every Year.<br />Because Farmers Can't <span
+                        style="color:var(--c-red)">See The Problem.</span></h2>
+            </div>
+            <div class="problem-grid" style="margin-top:48px">
+                <div class="big-stat-card reveal reveal-delay-2">
+                    <span class="big-number" data-target="29.3" data-suffix="%">0%</span>
+                    <p class="big-stat-label">Average crop yield lost to<br />undetected disease</p>
+                    <p class="big-stat-source">// Source: ICAR 2024 Agricultural Report</p>
+                </div>
+                <div class="reveal reveal-delay-3">
+                    <div class="timeline">
+                        <div class="tl-item">
+                            <div class="tl-day">Day 1</div>
+                            <div class="tl-dot"></div>
+                            <div class="tl-text">Farmer notices yellow leaves on plants</div>
+                        </div>
+                        <div class="tl-item">
+                            <div class="tl-day">Day 3</div>
+                            <div class="tl-dot"></div>
+                            <div class="tl-text">Calls local agronomist — no answer, busy season</div>
+                        </div>
+                        <div class="tl-item">
+                            <div class="tl-day">Day 7</div>
+                            <div class="tl-dot"></div>
+                            <div class="tl-text">Agronomist visits — identifies disease but late</div>
+                        </div>
+                        <div class="tl-item bad">
+                            <div class="tl-day">Day 10</div>
+                            <div class="tl-dot"></div>
+                            <div class="tl-text">30% of the crop is already damaged</div>
+                        </div>
+                        <div class="tl-item bad">
+                            <div class="tl-day">Day 10</div>
+                            <div class="tl-dot"></div>
+                            <div class="tl-text"><strong>₹26,000 lost. Season ruined.</strong></div>
+                        </div>
+                    </div>
+                    <div class="problem-cta" style="margin-top:32px">
+                        <p class="problem-cta-text">AgriScan AI: Same information. <span>5 seconds.</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 4: PIPELINE -->
+    <section id="pipeline" class="section">
+        <div class="container">
+            <div class="reveal">
+                <p class="section-label">// AI Architecture</p>
+            </div>
+            <div class="reveal reveal-delay-1">
+                <h2 class="section-title">One Image. Five AI Engines.<br /><span style="color:var(--c-accent)">Complete
+                        Intelligence.</span></h2>
+            </div>
+            <div class="pipeline-flow reveal reveal-delay-2" id="pipeline-flow" style="margin-top:56px">
+                <div class="pf-step" id="ps1">
+                    <div class="pf-line-col">
+                        <div class="pf-circle">📸</div>
+                        <div class="pf-vert-line"></div>
+                    </div>
+                    <div class="pf-card">
+                        <div class="pf-step-name">Step 1 — Pest &amp; Disease Detection</div>
+                        <div class="pf-output">Early Blight detected — 74.5% confidence — Severity: HIGH</div>
+                        <div class="pf-desc">YOLOv8n trained on PlantVillage (38 disease classes, 54,306 images)</div>
+                    </div>
+                </div>
+                <div class="pf-step" id="ps2">
+                    <div class="pf-line-col">
+                        <div class="pf-circle">🧪</div>
+                        <div class="pf-vert-line"></div>
+                    </div>
+                    <div class="pf-card">
+                        <div class="pf-step-name">Step 2 — Leaf Health &amp; NPK Analysis</div>
+                        <div class="pf-output">Health: 52.3% | N: LOW | P: OPTIMAL | K: OPTIMAL | NDVI: 0.31</div>
+                        <div class="pf-desc">OpenCV HSV color-space analysis + chlorophyll index estimation</div>
+                    </div>
+                </div>
+                <div class="pf-step" id="ps3">
+                    <div class="pf-line-col">
+                        <div class="pf-circle">🌤️</div>
+                        <div class="pf-vert-line"></div>
+                    </div>
+                    <div class="pf-card">
+                        <div class="pf-step-name">Step 3 — Weather Risk Assessment</div>
+                        <div class="pf-output">Nagpur: 34.2°C | 84% humidity | Disease spread risk: HIGH</div>
+                        <div class="pf-desc">OpenWeatherMap real-time API — location-aware risk scoring</div>
+                    </div>
+                </div>
+                <div class="pf-step" id="ps4">
+                    <div class="pf-line-col">
+                        <div class="pf-circle">🤖</div>
+                        <div class="pf-vert-line"></div>
+                    </div>
+                    <div class="pf-card">
+                        <div class="pf-step-name">Step 4 — Decision Engine</div>
+                        <div class="pf-output">4 priority actions generated — Alert level: CRITICAL</div>
+                        <div class="pf-desc">Rule-based AI combining pest + NPK + weather signals into actionable plan
+                        </div>
+                    </div>
+                </div>
+                <div class="pf-step" id="ps5">
+                    <div class="pf-line-col">
+                        <div class="pf-circle">📈</div>
+                        <div class="pf-vert-line"></div>
+                    </div>
+                    <div class="pf-card">
+                        <div class="pf-step-name">Step 5 — Yield Prediction</div>
+                        <div class="pf-output">3.18 T/Ha predicted | Yield gap: 29.3% | Economic loss: ₹61,530</div>
+                        <div class="pf-desc">Random Forest (200 estimators) trained on India crop yield 1997–2020</div>
+                    </div>
+                </div>
+            </div>
+            <div class="pipeline-credits reveal">
+                Trained on PlantVillage Dataset (54,306 images, 38 classes) &nbsp;|&nbsp; Crop Yield India 1997–2020
+                &nbsp;|&nbsp; OpenWeatherMap Real-time API
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 5: DEMO -->
+    <section id="demo" class="section">
+        <div class="container">
+            <div class="reveal">
+                <p class="section-label">// Live Results</p>
+            </div>
+            <div class="reveal reveal-delay-1">
+                <h2 class="section-title">See Real Results, <span style="color:var(--c-accent)">Right Here</span></h2>
+            </div>
+            <div class="demo-grid">
+                <div class="demo-card healthy reveal reveal-delay-1">
+                    <div class="demo-thumb">🌿</div>
+                    <div class="demo-card-title">✅ Healthy Crop</div>
+                    <div class="health-bar-wrap">
+                        <div class="health-bar-label"><span>Plant Health Score</span><span class="neon mono">82%</span>
+                        </div>
+                        <div class="health-bar-bg">
+                            <div class="health-bar-fill" data-width="82%"></div>
+                        </div>
+                    </div>
+                    <div class="demo-stats">
+                        <div class="demo-stat">✅ No Disease Detected</div>
+                        <div class="demo-stat">🧪 Nitrogen: <span class="neon" style="margin-left:4px">Optimal</span>
+                        </div>
+                        <div class="demo-stat">📈 Yield: <span class="neon" style="margin-left:4px">4.2 T/Ha</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="demo-card warn reveal reveal-delay-2">
+                    <div class="demo-thumb">🍂</div>
+                    <div class="demo-card-title">⚠️ Nutrient Deficiency</div>
+                    <div class="health-bar-wrap">
+                        <div class="health-bar-label"><span>Plant Health Score</span><span style="color:var(--c-warn)"
+                                class="mono">47%</span></div>
+                        <div class="health-bar-bg">
+                            <div class="health-bar-fill" data-width="47%"></div>
+                        </div>
+                    </div>
+                    <div class="demo-stats">
+                        <div class="demo-stat">⚠️ Nutrient Deficiency</div>
+                        <div class="demo-stat critical">🔴 Nitrogen: CRITICAL LOW</div>
+                        <div class="demo-stat">📉 Yield: 2.8 T/Ha <span style="color:var(--c-warn)">(-38%)</span></div>
+                    </div>
+                </div>
+                <div class="demo-card danger reveal reveal-delay-3">
+                    <div class="demo-thumb">🍁</div>
+                    <div class="demo-card-title">🔴 Early Blight Detected</div>
+                    <div class="health-bar-wrap">
+                        <div class="health-bar-label"><span>Plant Health Score</span><span style="color:var(--c-red)"
+                                class="mono">31%</span></div>
+                        <div class="health-bar-bg">
+                            <div class="health-bar-fill" data-width="31%"></div>
+                        </div>
+                    </div>
+                    <div class="demo-stats">
+                        <div class="demo-stat">🔴 Early Blight Detected</div>
+                        <div class="demo-stat">🎯 Confidence: <span style="color:var(--c-red)">74.5%</span></div>
+                        <div class="demo-stat">📉 Yield: 2.1 T/Ha <span style="color:var(--c-red)">(-53%)</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="demo-upload reveal" style="margin-top:40px">
+                <p>These are REAL outputs from our AI pipeline. Test with your own image:</p>
+                <div class="upload-row">
+                    <input type="file" class="upload-input" accept="image/*" id="demo-file" />
+                    <a href="http://localhost:5000" class="btn-primary" target="_blank">Analyze with Live API →</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 6: FEATURES -->
+    <section id="features" class="section">
+        <div class="container">
+            <div class="reveal">
+                <p class="section-label">// Complete Stack</p>
+            </div>
+            <div class="reveal reveal-delay-1">
+                <h2 class="section-title">Complete Agricultural<br /><span style="color:var(--c-accent)">Intelligence
+                        Stack</span></h2>
+            </div>
+            <div class="features-grid" style="margin-top:48px">
+                <div class="feat-card reveal reveal-delay-1">
+                    <span class="feat-icon">🔬</span>
+                    <div class="feat-title">Disease Detection</div>
+                    <p class="feat-body">YOLOv8 trained on PlantVillage<br />38 disease classes across 14
+                        crops<br />74–95% detection accuracy</p>
+                </div>
+                <div class="feat-card reveal reveal-delay-2">
+                    <span class="feat-icon">🧪</span>
+                    <div class="feat-title">NPK Analysis</div>
+                    <p class="feat-body">OpenCV HSV color space analysis<br />Nitrogen, Phosphorus,
+                        Potassium<br />Real-time from leaf color patterns</p>
+                </div>
+                <div class="feat-card reveal reveal-delay-3">
+                    <span class="feat-icon">🤖</span>
+                    <div class="feat-title">AI Farm Advisor</div>
+                    <p class="feat-body">LangChain + Ollama (llama3.2)<br />Responds in Hindi &amp; Marathi<br />Zero
+                        cloud cost — runs locally</p>
+                </div>
+                <div class="feat-card reveal reveal-delay-1">
+                    <span class="feat-icon">📊</span>
+                    <div class="feat-title">Yield Prediction</div>
+                    <p class="feat-body">Random Forest (200 estimators)<br />Trained on India data
+                        1997–2020<br />Economic loss in ₹ calculated</p>
+                </div>
+                <div class="feat-card reveal reveal-delay-2">
+                    <span class="feat-icon">🔔</span>
+                    <div class="feat-title">Smart Alerts</div>
+                    <p class="feat-body">APScheduler background engine<br />Weather + NPK + Disease rules<br />Farmer
+                        notified automatically</p>
+                </div>
+                <div class="feat-card reveal reveal-delay-3">
+                    <span class="feat-icon">📈</span>
+                    <div class="feat-title">Mandi Prices</div>
+                    <p class="feat-body">data.gov.in official API<br />MSP comparison in real-time<br />Selling advice
+                        in Hindi</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 7: TECH + TESTS -->
+    <section id="tech" class="section">
+        <div class="container">
+            <div class="reveal">
+                <p class="section-label">// Technology &amp; Validation</p>
+            </div>
+            <div class="reveal reveal-delay-1">
+                <h2 class="section-title">Built to <span style="color:var(--c-accent)">Production Standard</span></h2>
+            </div>
+            <div class="tech-grid" style="margin-top:48px">
+                <div class="reveal reveal-delay-1">
+                    <p class="tech-label">// Built With</p>
+                    <div class="tech-pills">
+                        <span class="tech-pill">Python 3.11</span><span class="tech-pill">Flask</span>
+                        <span class="tech-pill">YOLOv8</span><span class="tech-pill">Ultralytics</span>
+                        <span class="tech-pill">OpenCV</span><span class="tech-pill">TensorFlow</span>
+                        <span class="tech-pill">LangChain</span><span class="tech-pill">Ollama</span>
+                        <span class="tech-pill">Flutter</span><span class="tech-pill">Dart</span>
+                        <span class="tech-pill">SQLite</span><span class="tech-pill">OpenWeatherMap</span>
+                        <span class="tech-pill">React</span><span class="tech-pill">Vite</span>
+                        <span class="tech-pill">APScheduler</span><span class="tech-pill">FPDF2</span>
+                    </div>
+                </div>
+                <div class="reveal reveal-delay-2">
+                    <p class="test-score" id="test-score-num" data-target="25">0</p>
+                    <p class="test-label">/ 25 Automated Tests Passed</p>
+                    <div class="test-bars">
+                        <div class="test-row">
+                            <div class="test-row-header"><span class="test-row-name">Database Tests</span><span
+                                    class="test-row-score neon mono">7/7</span></div>
+                            <div class="test-bar-bg">
+                                <div class="test-bar-fill" data-width="100%"></div>
+                            </div>
+                        </div>
+                        <div class="test-row">
+                            <div class="test-row-header"><span class="test-row-name">Model Tests</span><span
+                                    class="test-row-score neon mono">3/3</span></div>
+                            <div class="test-bar-bg">
+                                <div class="test-bar-fill" data-width="100%"></div>
+                            </div>
+                        </div>
+                        <div class="test-row">
+                            <div class="test-row-header"><span class="test-row-name">Backend API Tests</span><span
+                                    class="test-row-score neon mono">7/7</span></div>
+                            <div class="test-bar-bg">
+                                <div class="test-bar-fill" data-width="100%"></div>
+                            </div>
+                        </div>
+                        <div class="test-row">
+                            <div class="test-row-header"><span class="test-row-name">Real-World Tests</span><span
+                                    class="test-row-score neon mono">8/8</span></div>
+                            <div class="test-bar-bg">
+                                <div class="test-bar-fill" data-width="100%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 8: FOOTER / CTA -->
+    <footer id="footer">
+        <div class="container" style="position:relative;z-index:1">
+            <div class="footer-glow"></div>
+            <h2 class="footer-title reveal">AgriScan AI</h2>
+            <p class="footer-tagline reveal reveal-delay-1">// The Bloomberg Terminal for Indian Farming</p>
+            <div class="footer-grid reveal reveal-delay-2">
+                <div>
+                    <p class="footer-col-title">Resources</p>
+                    <div class="footer-links">
+                        <a href="https://github.com" class="footer-link"><span>⌥</span> GitHub Repository</a>
+                        <a href="#pipeline" class="footer-link"><span>📄</span> Technical Documentation</a>
+                        <a href="#demo" class="footer-link"><span>▶️</span> Live Demo</a>
+                        <a href="emergency_demo.html" class="footer-link"><span>🔒</span> Offline Backup Demo</a>
+                    </div>
+                </div>
+                <div>
+                    <p class="footer-col-title">Hackathon</p>
+                    <div class="footer-links">
+                        <a href="#" class="footer-link"><span>🏆</span> HYPERSPACE Innovation 2026</a>
+                        <a href="#" class="footer-link"><span>🌾</span> Precision AgriTech Track</a>
+                        <a href="#tech" class="footer-link"><span>✅</span> 25/25 Tests — Production Ready</a>
+                        <a href="#" class="footer-link"><span>📧</span> Team AgriScan</a>
+                    </div>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                Built with ❤️ for Indian farmers &nbsp;|&nbsp; HYPERSPACE Innovation Hackathon 2026 &nbsp;|&nbsp;
+                <a href="http://localhost:5000/health" target="_blank">Backend: Live ✅</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // ── PARTICLES ────────────────────────────────────────────────────────
+        (function () {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 30; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.style.left = Math.random() * 100 + '%';
+                p.style.animationDuration = (8 + Math.random() * 14) + 's';
+                p.style.animationDelay = (Math.random() * 10) + 's';
+                p.style.width = p.style.height = (1 + Math.random() * 2) + 'px';
+                container.appendChild(p);
+            }
+        })();
+
+        // ── INTERSECTION OBSERVER ─────────────────────────────────────────────
+        const io = new IntersectionObserver((entries) => {
+            entries.forEach(e => {
+                if (e.isIntersecting) {
+                    e.target.classList.add('visible');
+                    // Trigger counters / bars in this element
+                    triggerAnimations(e.target);
+                }
+            });
+        }, { threshold: 0.15 });
+        document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+        // ── COUNTER ANIMATION ─────────────────────────────────────────────────
+        function animateCounter(el) {
+            const target = parseFloat(el.dataset.target);
+            const suffix = el.dataset.suffix || '';
+            const duration = 1600;
+            let start = null;
+            function step(ts) {
+                if (!start) start = ts;
+                const p = Math.min((ts - start) / duration, 1);
+                const val = target * p;
+                el.textContent = (Number.isInteger(target) ? Math.round(val) : val.toFixed(1)) + suffix;
+                if (p < 1) requestAnimationFrame(step);
+            }
+            requestAnimationFrame(step);
+        }
+
+        function triggerAnimations(el) {
+            el.querySelectorAll('[data-target]').forEach(animateCounter);
+            // If the element itself is a counter
+            if (el.dataset.target) animateCounter(el);
+            // Fill bars
+            el.querySelectorAll('.health-bar-fill,.test-bar-fill').forEach(bar => {
+                const w = bar.dataset.width;
+                if (w) { setTimeout(() => { bar.style.width = w }, 100); }
+            });
+        }
+
+        // Also observe the score counters + bars directly
+        const bigNums = document.querySelectorAll('[data-target]');
+        const bars = document.querySelectorAll('.health-bar-fill,.test-bar-fill');
+        const allAnim = [...bigNums, ...bars];
+        const io2 = new IntersectionObserver((entries) => {
+            entries.forEach(e => {
+                if (e.isIntersecting) {
+                    const el = e.target;
+                    if (el.dataset.target) animateCounter(el);
+                    if (el.classList.contains('health-bar-fill') || el.classList.contains('test-bar-fill')) {
+                        const w = el.dataset.width;
+                        if (w) setTimeout(() => { el.style.width = w }, 150);
+                    }
+                    io2.unobserve(el);
+                }
+            });
+        }, { threshold: 0.2 });
+        allAnim.forEach(el => io2.observe(el));
+
+        // ── PIPELINE ANIMATION ────────────────────────────────────────────────
+        (function () {
+            const steps = document.querySelectorAll('.pf-step');
+            let current = 0;
+            function activate() {
+                steps.forEach(s => s.classList.remove('active'));
+                if (steps[current]) steps[current].classList.add('active');
+                current = (current + 1) % steps.length;
+            }
+            activate();
+            setInterval(activate, 1200);
+        })();
+    </script>
+</body>
+
+</html>

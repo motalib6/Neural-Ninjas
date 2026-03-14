@@ -1,0 +1,28 @@
+
+🔍 DIAGNOSTIC MODE — Finding exact failure...
+───────────────────────────────────────────────────────
+    score=85.8, expected: 55-95
+  ✅ PASS  Lighting: Bright Sun
+         → 85.8
+    score=90.7, expected: 50-90
+  ❌ FAIL  Lighting: Overcast
+         → Score 90.7 too far from 70
+    score=83.8, expected: 52-92
+  ✅ PASS  Lighting: Morning Dew
+         → 83.8
+    degradation=8.9%, expected<=25%
+  ✅ PASS  Background: Soil
+         → 8.8939566704675
+    degradation=21.7%, expected<=25%
+  ✅ PASS  Background: Sky
+         → 21.664766248574686
+    status=OPTIMAL, expected: OPTIMAL/EXCESS
+  ✅ PASS  N-5% yellow → Optimal
+         → OPTIMAL
+    status=LOW, N=79.8, expected: LOW/DEFICIENT/OPTIMAL/SLIGHTLY LOW
+  ✅ PASS  N-15% yellow → Low
+         → LOW
+    status=CRITICAL LOW, N=35.5
+  ✅ PASS  N-35% yellow → Critical
+         → CRITICAL LOW
+───────────────────────────────────────────────────────

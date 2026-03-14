@@ -1,0 +1,43 @@
+﻿# Dataset images - NOT for GitHub (too large)
+data/
+rice_data/
+runs/
+temp/
+
+# FarmVibes AI models
+backend/integrations/farmvibes-ai/
+backend/integrations/farmvibes_logic/
+backend/integrations/disease_data/
+backend/integrations/plant_health/
+backend/integrations/yolo_pest/
+
+# Flutter
+agriscan_flutter/build/
+agriscan_flutter/.dart_tool/
+agriscan_flutter/.flutter-plugins
+agriscan_flutter/.flutter-plugins-dependencies
+agriscan_flutter/.packages
+agriscan_flutter/.idea/
+agriscan_flutter/android/.gradle/
+agriscan_flutter/android/local.properties
+
+# Python
+backend/__pycache__/
+backend/*.pyc
+backend/.env
+backend/venv/
+backend/.venv/
+backend/*.db
+
+# General
+.env
+*.log
+*.tif
+*.onnx
+*.cache
+node_modules/
+
+yolov8*.pt
+*.pt
+yolo_log.txt
+dist/

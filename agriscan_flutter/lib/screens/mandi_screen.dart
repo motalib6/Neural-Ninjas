@@ -1,12 +1,11 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-
-import '../services/api_service.dart';
+import 'package:fl_chart/fl_chart.dart';
+import 'package:agriscan_flutter/services/api_service.dart';
+import '../utils/constants.dart';
 
 class MandiScreen extends StatefulWidget {
   const MandiScreen({super.key});
-
   @override
   State<MandiScreen> createState() => _MandiScreenState();
 }
@@ -452,4 +451,132 @@ class _MandiScreenState extends State<MandiScreen>
       ),
     );
   }
+}
+
+// ── HELPER WIDGETS ──────────────────────────────────────────
+
+class _MandiCard extends StatelessWidget {
+  final Map<String, dynamic> mandi;
+  final VoidCallback onTap;
+  final VoidCallback onDirections;
+  const _MandiCard({
+    required this.mandi,
+    required this.onTap,
+    required this.onDirections,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 160,
+        margin: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+            (mandi['name'] ?? '') as String,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '₹${mandi['modal_price']}/qtl',
+            style: const TextStyle(
+                color: Color(0xFF1B5E20), fontWeight: FontWeight.bold, fontSize: 15),
+          ),
+          Text(
+            '${mandi['distance_km']} km away',
+            style: const TextStyle(color: Colors.grey, fontSize: 11),
+          ),
+          const Spacer(),
+          SizedBox(
+            width: double.infinity,
+            height: 28,
+            child: ElevatedButton(
+              onPressed: onDirections,
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blue, padding: EdgeInsets.zero),
+              child: const Text('Directions',
+                  style: TextStyle(fontSize: 11, color: Colors.white)),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _StateBar extends StatelessWidget {
+  final Map<String, dynamic> comparison;
+  final String currentState;
+  const _StateBar({required this.comparison, required this.currentState});
+
+  @override
+  Widget build(BuildContext context) {
+    final price = (comparison['avg_price'] as num).toDouble();
+    const maxPrice = 8000.0;
+    final isMe = comparison['state'] == currentState;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(children: [
+        SizedBox(
+          width: 90,
+          child: Text(
+            (comparison['state'] ?? '') as String,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: isMe ? FontWeight.bold : FontWeight.normal,
+              color: isMe ? const Color(0xFF1B5E20) : Colors.black87,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Stack(children: [
+            Container(
+              height: 20,
+              decoration: BoxDecoration(
+                  color: Colors.grey[200], borderRadius: BorderRadius.circular(4)),
+            ),
+            FractionallySizedBox(
+              widthFactor: (price / maxPrice).clamp(0.0, 1.0),
+              child: Container(
+                height: 20,
+                decoration: BoxDecoration(
+                  color: isMe ? const Color(0xFF1B5E20) : Colors.orange,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '₹${price.round()}',
+          style: TextStyle(fontSize: 12, fontWeight: isMe ? FontWeight.bold : FontWeight.normal),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  final Color color;
+  final String label;
+  const _Legend({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 24, height: 3, color: color),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 12)),
+      ]);
 }

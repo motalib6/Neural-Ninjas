@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -75,42 +76,72 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Future<void> _analyze() async {
-    if (_selectedImage == null || _selectedImageBytes == null) {
-      _showError('Pehle image choose karo!');
+    if (_selectedImage == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pehle image choose karo!'),
+          backgroundColor: Colors.red,
+        ),
+      );
       return;
     }
 
     setState(() {
       _analyzing = true;
-      _analysisStep = '🔍 Image upload ho rahi hai...';
+      _analysisStep = '📸 Image process ho rahi hai...';
     });
 
     try {
-      await Future.delayed(const Duration(milliseconds: 400));
-      setState(() =>
-          _analysisStep = '🤖 AI disease scan kar رہا hai...');
-      await Future.delayed(const Duration(milliseconds: 300));
-      setState(() =>
-          _analysisStep = '🧪 NPK analysis ho rahi hai...');
-      await Future.delayed(const Duration(milliseconds: 300));
-      setState(() =>
-          _analysisStep = '🌤️ Weather data le raha hai...');
-
       final scanProvider = context.read<ScanProvider>();
+
+      // Step indicators
+      setState(() =>
+          _analysisStep = '🤖 AI disease detect kar rahi hai...');
+
+      // API call
       await scanProvider.scanImage(
-        imageBytes: _selectedImageBytes!,
-        cropType: _cropInput.isEmpty ? 'auto' : _cropInput,
-        lat: _lat ?? 28.6139,
-        lng: _lng ?? 77.2090,
-        state: _state,
-        source: _source,
+        imageFile: File(_selectedImage!.path),
+        cropType:  _cropInput.isEmpty ? 'auto' : _cropInput,
+        lat:       _lat ?? 20.2961,
+        lng:       _lng ?? 85.8245,
+        state:     _state.isEmpty ? 'Odisha' : _state,
+        source:    _source,
       );
 
-      setState(() {
-        _analyzing = false;
-        _analysisStep = '✅ Analysis complete!';
-      });
+      setState(() => _analyzing = false);
 
+      // ✅ Result check KARO navigate se PEHLE
+      if (scanProvider.error.isNotEmpty) {
+        // Error show karo
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '❌ ${scanProvider.error}',
+                maxLines: 3,
+              ),
+              backgroundColor: Colors.red,
+              duration: const Duration(seconds: 5),
+            ),
+          );
+        }
+        return;
+      }
+
+      if (scanProvider.currentResult == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                '❌ Result nahi mila. Backend check karo!'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+        return;
+      }
+
+      // ✅ Result hai — navigate karo
       if (mounted) {
         Navigator.push(
           context,
@@ -118,9 +149,17 @@ class _ScanScreenState extends State<ScanScreen> {
               builder: (_) => const ResultScreen()),
         );
       }
+
     } catch (e) {
       setState(() => _analyzing = false);
-      _showError('Analysis failed: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 

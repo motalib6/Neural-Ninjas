@@ -48,7 +48,6 @@ dependencies:
   just_audio: ^0.9.36
   audioplayers: ^6.0.0
   flutter_tts: ^4.2.5
-  speech_to_text: ^6.3.0
 
   # Notifications
   badges: ^3.1.2
@@ -65,7 +64,8 @@ dependencies:
 
   # Dates
   intl: ^0.19.0
-  flutter_local_notifications: 17.1.2
+  flutter_local_notifications: 18.0.0
+  speech_to_text: 7.0.0
 
 dev_dependencies:
   flutter_test:

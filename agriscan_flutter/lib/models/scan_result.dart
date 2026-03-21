@@ -18,7 +18,6 @@ class ScanResult {
   final Map<String,dynamic>? soilInfo;
   final Map<String,dynamic>? wasteOptions;
   final String source;
-  final String imageType;
 
   const ScanResult({
     required this.disease,
@@ -38,45 +37,91 @@ class ScanResult {
     this.soilInfo,
     this.wasteOptions,
     required this.source,
-    required this.imageType,
   });
 
-  factory ScanResult.fromJson(Map<String,dynamic> j) =>
-      ScanResult(
-        disease:        j['disease'] ?? 'Unknown',
-        confidence:     (j['confidence'] ?? 0).toDouble(),
-        severity:       j['severity'] ?? 'medium',
-        detectedCrop:   j['detected_crop'] ?? 'Unknown',
-        healthScore:    (j['health_score'] ?? 50).toDouble(),
-        description:    j['description'] ?? '',
-        pathogen:       j['pathogen'] ?? '',
-        symptoms:       j['symptoms'] ?? '',
-        treatmentSteps: List<String>.from(
-            j['treatment_steps'] ?? []),
-        pesticide:      j['pesticide'] as Map<String,dynamic>?,
-        prevention:     List<String>.from(j['prevention'] ?? []),
-        youtubeQuery:   j['youtube_query'] ?? '',
-        npk:            j['npk'] as Map<String,dynamic>?,
-        weather:        j['weather'] as Map<String,dynamic>?,
-        soilInfo:       j['soil_info'] as Map<String,dynamic>?,
-        wasteOptions:   j['waste_options'] as Map<String,dynamic>?,
-        source:         j['source'] ?? 'phone',
-        imageType:      j['image_type'] ?? 'general_farm',
-      );
+  // ── FROM JSON (Backend response) ─────────────
+  factory ScanResult.fromJson(Map<String,dynamic> j) {
+    return ScanResult(
+      disease:      _str(j['disease'],    'Unknown Disease'),
+      confidence:   _dbl(j['confidence'], 0),
+      severity:     _str(j['severity'],   'medium'),
+      detectedCrop: _str(j['detected_crop'] ?? j['crop_type'], 'Crop'),
+      healthScore:  _dbl(j['health_score'],50),
+      description:  _str(j['description'],''),
+      pathogen:     _str(j['pathogen'],   ''),
+      symptoms:     _str(j['symptoms'],   ''),
+      treatmentSteps: _strList(
+          j['treatment_steps'] ?? j['treatment']),
+      pesticide:    j['pesticide'] as Map<String,dynamic>?,
+      prevention:   _strList(j['prevention']),
+      youtubeQuery: _str(
+          j['youtube_query'],
+          '${j['disease'] ?? ''} treatment hindi'),
+      npk:          j['npk']          as Map<String,dynamic>?,
+      weather:      j['weather']      as Map<String,dynamic>?,
+      soilInfo:     j['soil_info']    as Map<String,dynamic>?,
+      wasteOptions: j['waste_options'] as Map<String,dynamic>?,
+      source:       _str(j['source'], 'phone'),
+    );
+  }
 
+  // ── MANUAL (Fallback when fromJson fails) ─────
+  factory ScanResult.manual({
+    required String disease,
+    required double confidence,
+    required String severity,
+    required String crop,
+    required double health,
+    required List<String> steps,
+    required String description,
+  }) {
+    return ScanResult(
+      disease:       disease,
+      confidence:    confidence,
+      severity:      severity,
+      detectedCrop:  crop,
+      healthScore:   health,
+      description:   description,
+      pathogen:      '',
+      symptoms:      '',
+      treatmentSteps:steps.isNotEmpty ? steps
+          : ['Mancozeb spray karo', '7 din baad check karo'],
+      prevention:    [],
+      youtubeQuery:  '$disease treatment hindi',
+      source:        'manual',
+    );
+  }
+
+  // ── SAFE HELPERS ──────────────────────────────
+  static String _str(dynamic v, String def) =>
+      (v != null && v.toString().isNotEmpty)
+          ? v.toString() : def;
+
+  static double _dbl(dynamic v, double def) {
+    if (v == null) return def;
+    return double.tryParse(v.toString()) ?? def;
+  }
+
+  static List<String> _strList(dynamic v) {
+    if (v == null) return [];
+    if (v is List) return v.map((e) => e.toString()).toList();
+    return [];
+  }
+
+  // ── DISPLAY HELPERS ───────────────────────────
   String get severityLabel {
-    switch (severity) {
+    switch (severity.toLowerCase()) {
       case 'critical': return '🔴 Bahut Khatarnak — TURANT KARO';
       case 'high':     return '🟠 Zyada Gambhir';
       case 'medium':   return '🟡 Madhyam';
       case 'low':      return '🟢 Thoda — Monitor Karo';
       case 'healthy':  return '✅ Bilkul Swasth!';
-      default:         return '⚪ Unknown';
+      default:         return '⚪ ${severity.toUpperCase()}';
     }
   }
 
   Color get severityColor {
-    switch (severity) {
+    switch (severity.toLowerCase()) {
       case 'critical': return const Color(0xFFB71C1C);
       case 'high':     return const Color(0xFFE65100);
       case 'medium':   return const Color(0xFFF57F17);
@@ -87,15 +132,15 @@ class ScanResult {
   }
 
   List<Color> get gradientColors {
-    switch (severity) {
+    switch (severity.toLowerCase()) {
       case 'critical':
-        return [const Color(0xFFB71C1C),const Color(0xFFE53935)];
+        return [const Color(0xFFB71C1C), const Color(0xFFE53935)];
       case 'high':
-        return [const Color(0xFFE65100),const Color(0xFFFF6D00)];
+        return [const Color(0xFFE65100), const Color(0xFFFF6D00)];
       case 'healthy':
-        return [const Color(0xFF1B5E20),const Color(0xFF43A047)];
+        return [const Color(0xFF1B5E20), const Color(0xFF43A047)];
       default:
-        return [const Color(0xFF37474F),const Color(0xFF546E7A)];
+        return [const Color(0xFF37474F), const Color(0xFF546E7A)];
     }
   }
 }

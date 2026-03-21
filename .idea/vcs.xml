@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="VcsDirectoryMappings">
+    <mapping directory="" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/backend/integrations/disease_data" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/backend/integrations/farmvibes_logic" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/backend/integrations/plant_health" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/backend/integrations/yolo_pest" vcs="Git" />
+  </component>
+</project>

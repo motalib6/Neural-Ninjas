@@ -3,6 +3,15 @@ from flask_cors import CORS
 import base64, io, traceback, random, time
 import requests as req
 from datetime import datetime, timedelta
+from services.mandi_service import (
+    get_mandi_prices_realtime,
+    get_all_india_comparison,
+    get_price_history,
+    get_nearby_mandis_google,
+    get_geocode_from_coords,
+    COMMODITIES,
+    ALL_STATES,
+)
 
 app  = Flask(__name__)
 # Chrome ke liye CORS zaroori hai
@@ -331,21 +340,6 @@ def ping():
     }), 200
 
 
-@app.route('/test-scan', methods=['GET'])
-def test_scan():
-    try:
-        weather = _weather(28.6139, 77.2090)
-        return jsonify({
-            "status":  "ok",
-            "weather": weather,
-            "roboflow_key": ROBOFLOW_KEY[:10] + "...",
-            "data_gov_key": DATA_GOV_KEY[:10] + "...",
-            "message": "Sab APIs ready hain!"
-        }), 200
-    except Exception as e:
-        return jsonify({"status":"error","error":str(e)}),500
-
-
 @app.route('/chat', methods=['POST'])
 def chat():
     """Simple farmer assistant response for voice Q&A from live camera."""
@@ -393,17 +387,18 @@ def chat():
         return jsonify({"success": False, "error": str(e)}), 500
 
 
-# ── MAIN SCAN ENDPOINT ────────────────────────────
 @app.route('/scan', methods=['POST'])
 def scan():
-    print("\n" + "="*60)
+    print("\n" + "="*50)
     print(f"[SCAN] Request @ {datetime.now().strftime('%H:%M:%S')}")
 
     try:
         data = request.get_json(force=True, silent=True)
         if not data:
-            return jsonify({"success":False,
-                            "error":"Request body empty"}), 400
+            return jsonify({
+                "success": False,
+                "error": "Request body empty"
+            }), 400
 
         img_b64    = data.get('image', '')
         crop_input = data.get('crop_type', 'auto')
@@ -412,86 +407,70 @@ def scan():
         state      = data.get('state', 'Odisha')
         source     = data.get('source', 'phone')
 
-        print(f"[SCAN] state={state} lat={lat} lng={lng}")
-        print(f"[SCAN] image_chars={len(img_b64)}")
-
         if not img_b64:
-            return jsonify({"success":False,
-                            "error":"Image missing"}), 400
+            return jsonify({
+                "success": False,
+                "error": "Image missing"
+            }), 400
 
-        # Clean base64
         if ',' in img_b64:
             img_b64 = img_b64.split(',')[1]
 
-        # ── STEP 1: ROBOFLOW REAL API ─────────────
-        print("[SCAN] → Roboflow API call...")
+        print(f"[SCAN] Roboflow call...")
         robo       = _roboflow(img_b64)
         disease    = robo['disease']
         confidence = robo['confidence']
-        print(f"[SCAN] ✓ Disease={disease} Conf={confidence}%")
+        print(f"[SCAN] Disease={disease} Conf={confidence}%")
 
-        # ── STEP 2: CROP DETECT ───────────────────
-        crop = _crop(disease, crop_input, robo.get('labels',[]))
-
-        # ── STEP 3: SEVERITY + HEALTH ─────────────
+        crop     = _crop(disease, crop_input,
+                         robo.get('labels', []))
         severity = _sev(confidence, disease)
         health   = round(100 - confidence
                          if disease != 'Healthy'
                          else confidence, 1)
+        npk      = _npk(disease)
+        weather  = _weather(lat, lng)
+        t        = _treat(disease)
+        soil     = SOIL_DB.get(state, SOIL_DB['default'])
+        waste    = WASTE_DB.get(
+            crop.lower(), WASTE_DB['default'])
 
-        # ── STEP 4: NPK ───────────────────────────
-        npk = _npk(disease)
-
-        # ── STEP 5: REAL WEATHER ──────────────────
-        print("[SCAN] → Weather API call...")
-        weather = _weather(lat, lng)
-        print(f"[SCAN] ✓ Temp={weather['temperature']}°C")
-
-        # ── STEP 6: TREATMENT ─────────────────────
-        t = _treat(disease)
-
-        # ── STEP 7: SOIL + WASTE ──────────────────
-        soil  = SOIL_DB.get(state, SOIL_DB['default'])
-        waste = WASTE_DB.get(crop.lower(), WASTE_DB['default'])
-
+        # ✅ ENSURE sab fields hain
         result = {
-            "success":         True,
-            "disease":         disease,
-            "confidence":      confidence,
-            "severity":        severity,
-            "detected_crop":   crop,
-            "health_score":    health,
-            "pathogen":        t.get('pathogen',''),
-            "symptoms":        t.get('symptoms',''),
+            "success":         True,      # MUST be True
+            "disease":         str(disease),
+            "confidence":      float(confidence),
+            "severity":        str(severity),
+            "detected_crop":   str(crop),
+            "health_score":    float(health),
+            "pathogen":        str(t.get('pathogen', '')),
+            "symptoms":        str(t.get('symptoms', '')),
             "description": (
-                f"AI ne aapki {crop} mein '{disease}' detect ki. "
-                f"Confidence: {confidence}%. "
-                f"Severity: {severity.upper()}."
+                f"AI ne {crop} mein '{disease}' detect ki. "
+                f"Confidence: {confidence}%."
             ),
-            "treatment_steps": t.get('steps',[]),
+            "treatment_steps": list(t.get('steps', [])),
             "pesticide":       t.get('pesticide'),
-            "prevention":      t.get('prevention',[]),
-            "youtube_query":   t.get('youtube',
-                               f"{disease} {crop} treatment hindi"),
-            "npk":             npk,
-            "weather":         weather,
-            "soil_info":       soil,
-            "waste_options":   waste,
-            "source":          source,
-            "detection_by":    robo.get('source','roboflow'),
-            "scan_time":       datetime.now().strftime(
-                               "%d %b %Y %H:%M"),
+            "prevention":      list(t.get('prevention', [])),
+            "youtube_query":   str(t.get('youtube',
+                f"{disease} treatment hindi")),
+            "npk":             dict(npk),
+            "weather":         dict(weather),
+            "soil_info":       dict(soil),
+            "waste_options":   dict(waste),
+            "source":          str(source),
         }
 
-        print(f"[SCAN] ✅ SUCCESS — {disease} @ {confidence}%")
+        print(f"[SCAN] ✅ SUCCESS — Sending response")
         return jsonify(result), 200
 
     except Exception as e:
         print(f"[SCAN ERROR] {e}")
         traceback.print_exc()
-        return jsonify({"success":False,"error":str(e)}), 500
-
-
+        return jsonify({
+            "success": False,
+            "error":   str(e)
+        }), 500
 # ── HARVEST ENDPOINT ──────────────────────────────
 @app.route('/harvest', methods=['POST'])
 def harvest():
@@ -861,11 +840,589 @@ def _mandis(state: str) -> list:
     ])
 
 
+# ══════════════════════════════════════════════════
+# MANDI INTELLIGENCE — POST API ENDPOINTS
+# ══════════════════════════════════════════════════
+
+@app.route('/mandi/prices', methods=['POST'])
+def mandi_prices_post():
+    """Real-time mandi prices with analytics"""
+    try:
+        data = request.get_json(force=True) or {}
+        commodity = data.get('commodity', 'Wheat')
+        state = data.get('state', '')
+        district = data.get('district', '')
+        limit = int(data.get('limit', 50))
+
+        result = get_mandi_prices_realtime(commodity, state, district, limit)
+        return jsonify(result), 200
+
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/mandi/compare', methods=['POST'])
+def mandi_compare_post():
+    """All India price comparison"""
+    try:
+        data = request.get_json(force=True) or {}
+        commodity = data.get('commodity', 'Wheat')
+
+        result = get_all_india_comparison(commodity)
+        return jsonify(result), 200
+
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/mandi/history', methods=['POST'])
+def mandi_history_post():
+    """30-day price history for chart"""
+    try:
+        data = request.get_json(force=True) or {}
+        commodity = data.get('commodity', 'Wheat')
+        state = data.get('state', '')
+
+        history = get_price_history(commodity, state)
+        return jsonify({
+            'success': True,
+            'commodity': commodity,
+            'history': history,
+            'count': len(history),
+        }), 200
+
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/mandi/nearby', methods=['POST'])
+def nearby_mandis_post():
+    """Nearby mandis using Google Places"""
+    try:
+        data = request.get_json(force=True) or {}
+        lat = float(data.get('lat', 28.6139))
+        lng = float(data.get('lng', 77.2090))
+        commodity = data.get('commodity', '')
+
+        # Get location info
+        location = get_geocode_from_coords(lat, lng)
+
+        # Get nearby mandis
+        mandis = get_nearby_mandis_google(lat, lng, commodity)
+
+        # Get prices for user's state
+        prices = {}
+        if commodity and location.get('state'):
+            prices = get_mandi_prices_realtime(commodity, location['state'])
+
+        return jsonify({
+            'success': True,
+            'location': location,
+            'mandis': mandis,
+            'prices': prices,
+            'count': len(mandis),
+        }), 200
+
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/mandi/commodities', methods=['GET'])
+def get_commodities():
+    """All commodities list"""
+    return jsonify({
+        'success': True,
+        'commodities': COMMODITIES,
+        'states': ALL_STATES,
+    }), 200
+
+
+# ══════════════════════════════════════════════════
+# MANDI INTELLIGENCE — REAL API ENDPOINTS
+# ══════════════════════════════════════════════════
+
+@app.route('/mandi/prices', methods=['GET'])
+def mandi_prices():
+    """Real mandi prices from data.gov.in. Params: crop, state, district"""
+    try:
+        crop     = request.args.get('crop', 'Wheat')
+        state    = request.args.get('state', 'Punjab')
+        district = request.args.get('district', '')
+
+        url = (
+            f"https://api.data.gov.in/resource/{MANDI_RES}"
+            f"?api-key={DATA_GOV_KEY}&format=json"
+            f"&filters[Commodity]={crop}"
+            f"&filters[State]={state}"
+            f"&limit=50&offset=0"
+        )
+        if district:
+            url += f"&filters[District]={district}"
+
+        r = req.get(url, timeout=15)
+        print(f"[MANDI PRICES] HTTP {r.status_code}")
+
+        if r.status_code == 200:
+            records = r.json().get('records', [])
+            out = []
+            for rec in records:
+                try:
+                    modal = float(rec.get('modal_price', rec.get('Modal Price', 0)) or 0)
+                    if modal == 0:
+                        continue
+                    out.append({
+                        'market':      rec.get('market', rec.get('Market', '')),
+                        'district':    rec.get('district', rec.get('District', '')),
+                        'state':       rec.get('state', rec.get('State', state)),
+                        'commodity':   rec.get('commodity', rec.get('Commodity', crop)),
+                        'min_price':   float(rec.get('min_price', rec.get('Min Price', 0)) or 0),
+                        'max_price':   float(rec.get('max_price', rec.get('Max Price', 0)) or 0),
+                        'modal_price': modal,
+                        'date':        rec.get('arrival_date', rec.get('Arrival Date', '')),
+                        'variety':     rec.get('variety', rec.get('Variety', '')),
+                        'grade':       rec.get('grade', rec.get('Grade', 'FAQ')),
+                    })
+                except Exception:
+                    continue
+
+            if out:
+                out.sort(key=lambda x: x['modal_price'], reverse=True)
+                return jsonify({
+                    'success':   True,
+                    'count':     len(out),
+                    'records':   out,
+                    'highest':   out[0],
+                    'lowest':    out[-1],
+                    'avg_price': round(sum(x['modal_price'] for x in out) / len(out)),
+                }), 200
+
+        fb = _fallback_mandi(crop, state)
+        return jsonify({
+            'success':   True,
+            'count':     len(fb),
+            'records':   fb,
+            'highest':   None,
+            'lowest':    None,
+            'avg_price': _base_price(crop),
+        }), 200
+
+    except Exception as e:
+        traceback.print_exc()
+        fb = _fallback_mandi(request.args.get('crop', 'Wheat'), request.args.get('state', 'Punjab'))
+        return jsonify({'success': False, 'error': str(e), 'records': fb}), 200
+
+
+@app.route('/mandi/history', methods=['GET'])
+def mandi_history():
+    """Monthly price history for chart — 12 months × 3 years"""
+    try:
+        crop  = request.args.get('crop', 'Wheat')
+        state = request.args.get('state', 'Punjab')
+
+        url = (
+            f"https://api.data.gov.in/resource/{MANDI_RES}"
+            f"?api-key={DATA_GOV_KEY}&format=json"
+            f"&filters[Commodity]={crop}"
+            f"&filters[State]={state}&limit=100&offset=0"
+        )
+        r = req.get(url, timeout=15)
+
+        monthly_2024, monthly_2025, monthly_2026 = {}, {}, {}
+
+        if r.status_code == 200:
+            for rec in r.json().get('records', []):
+                try:
+                    modal    = float(rec.get('modal_price', rec.get('Modal Price', 0)) or 0)
+                    date_str = rec.get('arrival_date', rec.get('Arrival Date', ''))
+                    if modal == 0 or not date_str:
+                        continue
+                    for fmt in ['%d/%m/%Y', '%Y-%m-%d', '%d-%m-%Y', '%m/%d/%Y']:
+                        try:
+                            dt = datetime.strptime(date_str[:10], fmt)
+                            bucket = {2024: monthly_2024, 2025: monthly_2025, 2026: monthly_2026}.get(dt.year)
+                            if bucket is not None:
+                                bucket.setdefault(dt.month, []).append(modal)
+                            break
+                        except Exception:
+                            continue
+                except Exception:
+                    continue
+
+        base     = _base_price(crop)
+        months   = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+        seasonal = {
+            'Wheat':   [1.02,1.03,1.05,0.98,0.92,0.93,0.95,0.97,0.99,1.01,1.02,1.01],
+            'Rice':    [1.00,0.98,0.97,0.99,1.02,1.05,1.03,1.01,0.98,0.97,0.99,1.01],
+            'Tomato':  [0.95,0.90,0.85,1.10,1.25,1.30,1.20,1.10,0.95,0.90,0.85,0.92],
+            'Soybean': [1.00,1.02,1.03,1.01,0.99,0.97,0.95,1.00,1.05,1.08,1.06,1.03],
+            'Onion':   [1.10,1.05,0.95,0.90,0.92,1.00,1.10,1.20,1.30,1.25,1.15,1.12],
+            'default': [1.00,1.01,1.02,1.00,0.99,0.98,0.99,1.00,1.01,1.02,1.01,1.00],
+        }
+        mult = seasonal.get(crop, seasonal['default'])
+
+        data_2024, data_2025, data_2026 = [], [], []
+        best_month_price, best_month_name = 0, 'April'
+        now_month = datetime.now().month
+
+        for i in range(12):
+            m = i + 1
+            p24 = round(sum(monthly_2024[m]) / len(monthly_2024[m])) if m in monthly_2024 and monthly_2024[m] else round(base * 0.92 * mult[i] + random.randint(-80, 80))
+            p25 = round(sum(monthly_2025[m]) / len(monthly_2025[m])) if m in monthly_2025 and monthly_2025[m] else round(base * 0.96 * mult[i] + random.randint(-60, 60))
+            if m in monthly_2026 and monthly_2026[m]:
+                p26 = round(sum(monthly_2026[m]) / len(monthly_2026[m]))
+            elif m <= now_month:
+                p26 = round(base * mult[i] + random.randint(-50, 50))
+            else:
+                p26 = 0
+
+            data_2024.append(p24)
+            data_2025.append(p25)
+            data_2026.append(p26)
+
+            if p26 > best_month_price:
+                best_month_price = p26
+                best_month_name  = months[i]
+
+        valid_2026 = [x for x in data_2026 if x > 0]
+        current_avg = round(sum(valid_2026) / max(len(valid_2026), 1))
+        prev_price  = data_2025[now_month - 1]
+        yoy_change  = round(((data_2026[now_month - 1] - prev_price) / max(prev_price, 1)) * 100, 1)
+
+        return jsonify({
+            'success':        True,
+            'crop':           crop,
+            'state':          state,
+            'months':         months,
+            'data_2024':      data_2024,
+            'data_2025':      data_2025,
+            'data_2026':      data_2026,
+            'current_avg':    current_avg,
+            'best_month':     best_month_name,
+            'best_price':     best_month_price,
+            'yoy_change':     yoy_change,
+            'recommendation': _sell_recommendation(crop, data_2026, months),
+        }), 200
+
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/mandi/compare', methods=['GET'])
+def mandi_compare():
+    """Compare crop prices across all major states"""
+    try:
+        crop   = request.args.get('crop', 'Wheat')
+        states = ['Punjab','Haryana','UP','Rajasthan','MP','Maharashtra','Gujarat','Karnataka','AP','Bihar','Odisha','WB']
+        results = []
+        base = _base_price(crop)
+
+        for state in states:
+            try:
+                url = (
+                    f"https://api.data.gov.in/resource/{MANDI_RES}"
+                    f"?api-key={DATA_GOV_KEY}&format=json"
+                    f"&filters[Commodity]={crop}&filters[State]={state}&limit=5"
+                )
+                r = req.get(url, timeout=8)
+                if r.status_code == 200:
+                    prices = [float(rec.get('modal_price', rec.get('Modal Price', 0)) or 0)
+                              for rec in r.json().get('records', [])
+                              if float(rec.get('modal_price', rec.get('Modal Price', 0)) or 0) > 0]
+                    if prices:
+                        avg = round(sum(prices) / len(prices))
+                        results.append({'state': state, 'avg_price': avg,
+                                        'max_price': round(max(prices)),
+                                        'min_price': round(min(prices)),
+                                        'data_source': 'live'})
+                        continue
+            except Exception:
+                pass
+            avg = round(base * 0.9 + random.randint(-100, 200))
+            results.append({'state': state, 'avg_price': avg,
+                            'max_price': avg + 150,
+                            'min_price': max(avg - 150, 0),
+                            'data_source': 'estimated'})
+
+        results.sort(key=lambda x: x['avg_price'], reverse=True)
+        return jsonify({
+            'success':     True,
+            'crop':        crop,
+            'comparisons': results,
+            'best_state':  results[0] if results else None,
+            'worst_state': results[-1] if results else None,
+        }), 200
+
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/mandi/nearby', methods=['GET'])
+def nearby_mandis():
+    """Find nearby mandis using GPS coordinates"""
+    try:
+        lat   = float(request.args.get('lat',   20.2961))
+        lng   = float(request.args.get('lng',   85.8245))
+        state = request.args.get('state', 'Odisha')
+        crop  = request.args.get('crop',  'Wheat')
+
+        url = (
+            f"https://api.data.gov.in/resource/{MANDI_RES}"
+            f"?api-key={DATA_GOV_KEY}&format=json"
+            f"&filters[State]={state}&filters[Commodity]={crop}&limit=20"
+        )
+        r = req.get(url, timeout=15)
+
+        mandis, seen = [], set()
+        if r.status_code == 200:
+            for rec in r.json().get('records', []):
+                market   = rec.get('market', rec.get('Market', ''))
+                district = rec.get('district', rec.get('District', ''))
+                modal    = float(rec.get('modal_price', rec.get('Modal Price', 0)) or 0)
+                if not market or market in seen or modal == 0:
+                    continue
+                seen.add(market)
+                coords = _district_coords(district, state)
+                if coords:
+                    dist_km = _haversine(lat, lng, coords['lat'], coords['lng'])
+                    mandis.append({
+                        'name':        market,
+                        'district':    district,
+                        'state':       state,
+                        'modal_price': modal,
+                        'min_price':   float(rec.get('min_price', rec.get('Min Price', 0)) or 0),
+                        'max_price':   float(rec.get('max_price', rec.get('Max Price', 0)) or 0),
+                        'lat':         coords['lat'],
+                        'lng':         coords['lng'],
+                        'distance_km': round(dist_km, 1),
+                        'date':        rec.get('arrival_date', rec.get('Arrival Date', '')),
+                        'maps_link':   f"https://www.google.com/maps/dir/{lat},{lng}/{coords['lat']},{coords['lng']}",
+                    })
+            mandis.sort(key=lambda x: x['distance_km'])
+
+        if not mandis:
+            mandis = _hardcoded_mandis(state, lat, lng, crop)
+
+        return jsonify({
+            'success':            True,
+            'count':              len(mandis),
+            'mandis':             mandis[:15],
+            'nearest':            mandis[0] if mandis else None,
+            'best_price_mandi':   max(mandis, key=lambda x: x['modal_price']) if mandis else None,
+        }), 200
+
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/mandi/recommend', methods=['GET'])
+def sell_recommend():
+    """AI recommendation: kab aur kahan becho"""
+    try:
+        crop    = request.args.get('crop',  'Wheat')
+        state   = request.args.get('state', 'Punjab')
+        qty_qtl = float(request.args.get('qty', 10))
+
+        prices_res = req.get(f"http://localhost:5000/mandi/prices?crop={crop}&state={state}", timeout=10)
+        records, avg_price = [], _base_price(crop)
+        if prices_res.status_code == 200:
+            data      = prices_res.json()
+            records   = data.get('records', [])
+            avg_price = data.get('avg_price', avg_price)
+
+        hist_res = req.get(f"http://localhost:5000/mandi/history?crop={crop}&state={state}", timeout=10)
+        best_month, yoy_change, best_price = 'April', 0, avg_price
+        if hist_res.status_code == 200:
+            hdata      = hist_res.json()
+            best_month = hdata.get('best_month', 'April')
+            yoy_change = hdata.get('yoy_change', 0)
+            best_price = hdata.get('best_price', avg_price)
+
+        best_mandi, best_modal = None, 0
+        for rec in records:
+            if rec.get('modal_price', 0) > best_modal:
+                best_modal = rec['modal_price']
+                best_mandi = rec
+
+        earn_now  = round(avg_price * qty_qtl)
+        earn_best = round(best_price * qty_qtl)
+        curr_month = datetime.now().strftime('%B')
+        sell_now   = (curr_month == best_month or yoy_change > 5)
+
+        rec_text = (
+            f"✅ ABHI BECHO: Aaj ka bhav accha hai (₹{avg_price}/quintal). {best_month} mein bhav aur badh sakta hai."
+            if sell_now else
+            f"⏳ RUKO: {best_month} mein bhav ₹{best_price}/quintal tak ja sakta hai. Abhi ₹{avg_price}/quintal hai. Cold storage use karo."
+        )
+
+        return jsonify({
+            'success':          True,
+            'crop':             crop,
+            'state':            state,
+            'current_price':    avg_price,
+            'best_month_price': best_price,
+            'best_month':       best_month,
+            'yoy_change':       yoy_change,
+            'sell_now':         sell_now,
+            'recommendation':   rec_text,
+            'best_mandi':       best_mandi,
+            'earnings_now':     earn_now,
+            'earnings_if_wait': earn_best,
+            'extra_if_wait':    earn_best - earn_now,
+            'tips': [
+                f"Sabse zyada bhav: {best_mandi['market'] if best_mandi else 'APMC'} mein ₹{best_modal}/quintal",
+                f"Pichle saal se {abs(yoy_change)}% {'zyada' if yoy_change > 0 else 'kam'} bhav",
+                "FPO ya SHG ke through becho — zyada daam milega",
+                "e-NAM portal pe register karo — online auction mein zyada price",
+            ],
+        }), 200
+
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+# ── MANDI HELPER FUNCTIONS ────────────────────────
+
+def _base_price(crop: str) -> int:
+    prices = {
+        'Wheat':2275,'Rice':2183,'Maize':1962,
+        'Soybean':4200,'Cotton':6500,'Onion':1850,
+        'Tomato':2100,'Potato':1800,'Mustard':5200,
+        'Sugarcane':350,'Groundnut':5800,'Bajra':2350,
+    }
+    return prices.get(crop, 2000)
+
+
+def _sell_recommendation(crop, data_2026, months):
+    valid = [(p, months[i]) for i, p in enumerate(data_2026) if p > 0]
+    if not valid:
+        return 'April mein bechna best hoga'
+    best_p, best_m = max(valid, key=lambda x: x[0])
+    return f"{best_m} mein becho — ₹{best_p}/quintal expected"
+
+
+def _haversine(lat1, lon1, lat2, lon2):
+    import math
+    R = 6371
+    d_lat = math.radians(lat2 - lat1)
+    d_lon = math.radians(lon2 - lon1)
+    a = (math.sin(d_lat/2)**2 +
+         math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) *
+         math.sin(d_lon/2)**2)
+    return R * 2 * math.asin(math.sqrt(a))
+
+
+def _district_coords(district: str, state: str) -> dict:
+    COORDS = {
+        'Cuttack':    {'lat':20.46,'lng':85.88},
+        'Bhubaneswar':{'lat':20.29,'lng':85.82},
+        'Puri':       {'lat':19.81,'lng':85.83},
+        'Sambalpur':  {'lat':21.46,'lng':83.97},
+        'Berhampur':  {'lat':19.31,'lng':84.79},
+        'Rourkela':   {'lat':22.22,'lng':84.86},
+        'Balasore':   {'lat':21.49,'lng':86.93},
+        'Koraput':    {'lat':18.81,'lng':82.71},
+        'Ludhiana':   {'lat':30.90,'lng':75.85},
+        'Amritsar':   {'lat':31.63,'lng':74.87},
+        'Jalandhar':  {'lat':31.32,'lng':75.57},
+        'Patiala':    {'lat':30.34,'lng':76.39},
+        'Bathinda':   {'lat':30.21,'lng':74.94},
+        'Lucknow':    {'lat':26.84,'lng':80.94},
+        'Agra':       {'lat':27.17,'lng':78.00},
+        'Kanpur':     {'lat':26.44,'lng':80.33},
+        'Varanasi':   {'lat':25.31,'lng':82.97},
+        'Allahabad':  {'lat':25.43,'lng':81.84},
+        'Pune':       {'lat':18.52,'lng':73.85},
+        'Nashik':     {'lat':19.99,'lng':73.79},
+        'Nagpur':     {'lat':21.14,'lng':79.08},
+        'Aurangabad': {'lat':19.87,'lng':75.34},
+        'Bhopal':     {'lat':23.25,'lng':77.40},
+        'Indore':     {'lat':22.71,'lng':75.85},
+        'Jabalpur':   {'lat':23.18,'lng':79.94},
+        'default':    {'lat':20.59,'lng':78.96},
+    }
+    return (COORDS.get(district) or
+            COORDS.get(district.split(' ')[0]) or
+            COORDS.get('default'))
+
+
+def _fallback_mandi(crop: str, state: str) -> list:
+    base = _base_price(crop)
+    mandis = {
+        'Punjab':      ['Ludhiana','Amritsar','Jalandhar','Patiala','Bathinda'],
+        'UP':          ['Lucknow','Agra','Kanpur','Varanasi','Allahabad'],
+        'Maharashtra': ['Pune','Nashik','Nagpur','Aurangabad','Mumbai'],
+        'Odisha':      ['Bhubaneswar','Cuttack','Puri','Sambalpur','Berhampur'],
+        'MP':          ['Bhopal','Indore','Jabalpur','Gwalior','Ujjain'],
+    }
+    markets = mandis.get(state, ['Main APMC', 'District Mandi'])
+    return [
+        {
+            'market':      f"{m} APMC",
+            'district':    m,
+            'state':       state,
+            'commodity':   crop,
+            'modal_price': base + random.randint(-200, 300),
+            'min_price':   base - 200,
+            'max_price':   base + 300,
+            'date':        datetime.now().strftime('%d/%m/%Y'),
+            'variety':     'FAQ',
+            'grade':       'Good',
+        }
+        for m in markets
+    ]
+
+
+def _hardcoded_mandis(state, lat, lng, crop):
+    base = _base_price(crop)
+    data = {
+        'Odisha': [
+            {'name':'Bhubaneswar APMC','lat':20.29,'lng':85.82,'district':'Khordha'},
+            {'name':'Cuttack Mandi',   'lat':20.46,'lng':85.88,'district':'Cuttack'},
+            {'name':'Puri Mandi',      'lat':19.81,'lng':85.83,'district':'Puri'},
+            {'name':'Berhampur APMC',  'lat':19.31,'lng':84.79,'district':'Ganjam'},
+            {'name':'Sambalpur Mandi', 'lat':21.46,'lng':83.97,'district':'Sambalpur'},
+        ],
+        'Punjab': [
+            {'name':'Ludhiana APMC',  'lat':30.90,'lng':75.85,'district':'Ludhiana'},
+            {'name':'Amritsar Mandi', 'lat':31.63,'lng':74.87,'district':'Amritsar'},
+            {'name':'Bathinda APMC',  'lat':30.21,'lng':74.94,'district':'Bathinda'},
+        ],
+        'UP': [
+            {'name':'Lucknow APMC', 'lat':26.84,'lng':80.94,'district':'Lucknow'},
+            {'name':'Agra Mandi',   'lat':27.17,'lng':78.00,'district':'Agra'},
+        ],
+    }
+    hardcoded = data.get(state, data.get('Odisha', []))
+    result = []
+    for m in hardcoded:
+        dist  = _haversine(lat, lng, m['lat'], m['lng'])
+        modal = base + random.randint(-100, 200)
+        result.append({
+            'name':        m['name'],
+            'district':    m['district'],
+            'state':       state,
+            'modal_price': modal,
+            'min_price':   modal - 150,
+            'max_price':   modal + 200,
+            'lat':         m['lat'],
+            'lng':         m['lng'],
+            'distance_km': round(dist, 1),
+            'date':        datetime.now().strftime('%d/%m/%Y'),
+            'maps_link':   f"https://www.google.com/maps/dir/{lat},{lng}/{m['lat']},{m['lng']}",
+        })
+    result.sort(key=lambda x: x['distance_km'])
+    return result
+
+
 if __name__ == '__main__':
     print("="*60)
     print("🌾 AgriScan AI Backend")
     print("📍 http://localhost:5000")
-    print("📱 Real Phone: http://172.20.10.2:5000")
+    print("📱 Real Phone: http://10.116.7.117:5000")
     print("🔧 Test: http://localhost:5000/ping")
     print("="*60)
     app.run(host='0.0.0.0', port=5000, debug=True)

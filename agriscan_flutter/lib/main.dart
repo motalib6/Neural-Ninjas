@@ -7,7 +7,7 @@ import 'screens/scan_screen.dart';
 import 'screens/live_camera_screen.dart';
 import 'screens/result_screen.dart';
 import 'screens/chat_screen.dart';
-import 'screens/mandi_screen.dart';
+import 'screens/market_screen.dart';
 import 'screens/drone/drone_screen.dart';
 import 'screens/officer/officer_login_screen.dart';
 import 'screens/officer/officer_dashboard_screen.dart';
@@ -45,7 +45,7 @@ class AgriScanApp extends StatelessWidget {
         '/live-scan': (_) => const LiveCameraScreen(),
         '/results': (_) => const ResultScreen(),
         '/chat': (_) => const ChatScreen(),
-        '/mandi': (_) => const MandiScreen(),
+        '/mandi': (_) => const MarketScreen(),
         '/drone': (_) => const DroneScreen(),
         '/officer': (_) => const OfficerLoginScreen(),
         '/officer/dashboard': (_) => const OfficerDashboardScreen(),

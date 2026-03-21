@@ -9,7 +9,7 @@ import 'screens/android/scan_screen_m3.dart';
 import 'screens/android/results_screen_m3.dart';
 import 'screens/chat_screen.dart';
 import 'screens/notifications_screen.dart';
-import 'screens/mandi_screen.dart';
+import 'screens/market_screen.dart';
 
 /// Android M3 entry point — Material Design 3, farmer-optimized
 void main() async {
@@ -41,7 +41,7 @@ class AgriScanAndroidApp extends StatelessWidget {
           '/results': (_) => const ResultsScreenM3(),
           '/chat': (_) => const ChatScreen(),
           '/notifications': (_) => const NotificationsScreen(),
-          '/mandi': (_) => const MandiScreen(),
+          '/mandi': (_) => const MarketScreen(),
         },
       );
 }
